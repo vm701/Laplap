@@ -66,5 +66,10 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
-  return { user, ready, signedIn, ensureLoaded, reload, signIn, signUp, signOut, markSignedOut }
+  /** The server sent a newer copy of me (e.g. after a profile image change, T-02). */
+  function setUser(next: User): void {
+    user.value = next
+  }
+
+  return { user, ready, signedIn, ensureLoaded, reload, signIn, signUp, signOut, markSignedOut, setUser }
 })

@@ -2,20 +2,24 @@
 /**
  * Sidebar of the app screens (8.1): profile and sign-out (SB-01, SB-08), New lap and Community (SB-03),
  * my laps of the last 7 local days grouped by date (SB-04) with a delete menu (SB-05), and View all (SB-06).
- * The unread badge (SB-02) and the profile modal (T0001) arrive with M6.
+ * The username opens my profile (T0001, SB-01); the badge next to it counts unread notifications and opens
+ * T0004 (SB-02). Sign out lives in the ⋯ menu.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import AllLapsModal from '@/components/modals/AllLapsModal.vue'
 import type { LapSummary } from '@/api/laps'
+import { useAppModals } from '@/composables/useAppModals'
 import { useDialog } from '@/composables/useDialog'
 import { clearBackup } from '@/composables/useLapBackup'
 import { useAuthStore } from '@/stores/auth'
 import { useEditorStore } from '@/stores/editor'
 import { useLapsStore } from '@/stores/laps'
 import { useModalStore } from '@/stores/modals'
+import { useNotificationsStore } from '@/stores/notifications'
+import { badgeText } from '@/lib/notifications'
 import { ApiError } from '@/utils/api'
 
 /** `close` hides the sidebar; `navigate` only closes the mobile drawer (the desktop sidebar stays). */
@@ -26,6 +30,8 @@ const auth = useAuthStore()
 const laps = useLapsStore()
 const editor = useEditorStore()
 const modals = useModalStore()
+const notifications = useNotificationsStore()
+const { openMe } = useAppModals()
 const dialog = useDialog()
 const route = useRoute()
 const router = useRouter()
@@ -33,6 +39,24 @@ const router = useRouter()
 const profileOpen = ref(false)
 const menuFor = ref<number | null>(null)
 const deleting = ref<number | null>(null)
+
+const badge = computed(() => badgeText(notifications.unread))
+/** Pops briefly when the count goes up (SB-02). */
+const bump = ref(false)
+watch(
+  () => notifications.unread,
+  (now, before) => {
+    if (now <= before) return
+    bump.value = false
+    requestAnimationFrame(() => (bump.value = true))
+  },
+)
+
+function openProfile(tab: 'laps' | 'notifications') {
+  profileOpen.value = false
+  emit('navigate')
+  openMe(tab)
+}
 
 const currentLapId = computed(() => (route.name === 'lap-edit' ? Number(route.params.lapId) : null))
 
@@ -60,6 +84,7 @@ async function signOut() {
   if (!(await editor.confirmLeave())) return
   editor.skipLeaveGuard = true
   await auth.signOut()
+  notifications.reset()
   laps.reset()
   await router.replace('/signin')
 }
@@ -111,15 +136,32 @@ async function remove(lap: LapSummary) {
     </div>
 
     <div v-if="auth.user" class="profile" data-menu>
+      <button type="button" class="profile-btn" title="My profile" @click="openProfile('laps')">
+        <UserAvatar :username="auth.user.username" :image-url="auth.user.profileImageUrl" :size="32" />
+        <span class="username">{{ auth.user.username }}</span>
+      </button>
       <button
         type="button"
-        class="profile-btn"
+        class="icon-btn bell"
+        :aria-label="badge ? `Notifications, ${notifications.unread} unread` : 'Notifications'"
+        title="Notifications"
+        @click="openProfile('notifications')"
+      >
+        <AppIcon name="bell" :size="18" />
+        <span v-if="badge" class="unread" :class="{ bump }" aria-hidden="true" @animationend="bump = false">
+          {{ badge }}
+        </span>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="More"
+        title="More"
         :aria-expanded="profileOpen"
         aria-haspopup="menu"
         @click="profileOpen = !profileOpen"
       >
-        <UserAvatar :username="auth.user.username" :image-url="auth.user.profileImageUrl" :size="32" />
-        <span class="username">{{ auth.user.username }}</span>
+        <AppIcon name="more" :size="18" />
       </button>
       <Transition name="menu">
         <div v-if="profileOpen" class="menu profile-menu" role="menu">
@@ -218,6 +260,46 @@ async function remove(lap: LapSummary) {
 }
 .profile {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.profile-btn {
+  flex: 1;
+  min-width: 0;
+}
+.bell {
+  position: relative;
+}
+.unread {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.unread.bump {
+  animation: bump 320ms var(--ease-standard);
+}
+@keyframes bump {
+  40% {
+    transform: scale(1.3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unread.bump {
+    animation: none;
+  }
 }
 .profile-btn {
   display: flex;

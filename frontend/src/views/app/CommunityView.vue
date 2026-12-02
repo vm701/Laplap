@@ -11,7 +11,7 @@ import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
 import { communityApi, type CommunityLap, type CommunitySort, type LapDetail } from '@/api/community'
 import { useInfiniteList } from '@/composables/useInfiniteList'
-import { useLapDetail } from '@/composables/useLapDetail'
+import { useAppModals } from '@/composables/useAppModals'
 import { formatDateTime, localDateRangeToUtc } from '@/utils/time'
 
 const SORTS: { value: CommunitySort; label: string }[] = [
@@ -23,7 +23,7 @@ const SORTS: { value: CommunitySort; label: string }[] = [
 
 const sidebar = inject(SIDEBAR_KEY, null)
 const sidebarHidden = computed(() => (sidebar ? !sidebar.isVisible() : false))
-const { openLap, openProfile } = useLapDetail()
+const { openLap, openProfile } = useAppModals()
 
 /** What is typed in the form; it is applied only on Search (or Enter). */
 const form = ref({ title: '', publisher: '', from: '', to: '' })

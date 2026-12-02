@@ -37,11 +37,15 @@ export interface Page<T> {
   nextCursor: string | null
 }
 
+/** T0001-02: newest, oldest, or published first then newest. */
+export type LapSort = 'LATEST' | 'OLDEST' | 'STATUS'
+
 export interface LapSearch {
   title?: string
   from?: string
   to?: string
   visibility?: Visibility
+  sort?: LapSort
   cursor?: string | null
   size?: number
 }
