@@ -23,9 +23,15 @@ public record PageResponse<T>(List<T> items, String nextCursor) {
 	 */
 	public static <R, T> PageResponse<T> of(List<R> rows, int size, Function<R, Cursor> cursorOf,
 			Function<R, T> view) {
+		return ofEncoded(rows, size, r -> cursorOf.apply(r).encode(), view);
+	}
+
+	/** Same as {@link #of} for any cursor type: {@code cursorOf} returns the already encoded cursor text. */
+	public static <R, T> PageResponse<T> ofEncoded(List<R> rows, int size, Function<R, String> cursorOf,
+			Function<R, T> view) {
 		boolean more = rows.size() > size;
 		List<R> page = more ? rows.subList(0, size) : rows;
-		String next = more ? cursorOf.apply(page.getLast()).encode() : null;
+		String next = more ? cursorOf.apply(page.getLast()) : null;
 		return new PageResponse<>(page.stream().map(view).toList(), next);
 	}
 

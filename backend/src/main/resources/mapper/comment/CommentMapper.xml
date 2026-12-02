@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.comment.CommentMapper">
+
+    <resultMap id="comment" type="dev.laplap.comment.CommentRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="lap_id" javaType="_long"/>
+            <arg column="user_id" javaType="_long"/>
+            <arg column="parent_id" javaType="java.lang.Long"/>
+            <arg column="content" javaType="string"/>
+            <arg column="edited_at" javaType="java.time.Instant"/>
+            <arg column="created_at" javaType="java.time.Instant"/>
+            <arg column="username" javaType="string"/>
+            <arg column="profile_image_key" javaType="string"/>
+            <arg column="mentioned_username" javaType="string"/>
+            <arg column="sibling_count" javaType="_int"/>
+        </constructor>
+    </resultMap>
+
+    <!-- Comments whose author is gone are hidden with them; a gone mentioned user just loses the @mention. -->
+    <sql id="select">
+        SELECT c.id, c.lap_id, c.user_id, c.parent_id, c.content, c.edited_at, c.created_at,
+               u.username, u.profile_image_key, m.username AS mentioned_username
+    </sql>
+
+    <sql id="joins">
+        JOIN users u ON u.id = c.user_id AND u.deleted_at IS NULL
+        LEFT JOIN users m ON m.id = c.mentioned_user_id AND m.deleted_at IS NULL
+    </sql>
+
+    <!-- Ids grow with creation time, so (id DESC) is "newest first" and matches ix_comments_lap_root. -->
+    <select id="findRoots" resultMap="comment">
+        <include refid="select"/>, 0 AS sibling_count
+        FROM comments c
+        <include refid="joins"/>
+        WHERE c.lap_id = #{lapId}
+          AND c.parent_id IS NULL
+          AND c.deleted_at IS NULL
+        <if test="beforeId != null">
+          AND c.id &lt; #{beforeId}
+        </if>
+        ORDER BY c.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findReplyPreviews" resultMap="comment">
+        SELECT * FROM (
+            <include refid="select"/>,
+                   ROW_NUMBER() OVER (PARTITION BY c.parent_id ORDER BY c.id) AS rn,
+                   COUNT(*) OVER (PARTITION BY c.parent_id) AS sibling_count
+            FROM comments c
+            <include refid="joins"/>
+            WHERE c.parent_id IN
+                  <foreach collection="rootIds" item="r" open="(" separator="," close=")">#{r}</foreach>
+              AND c.deleted_at IS NULL
+        ) t
+        WHERE t.rn &lt;= #{perRoot}
+        ORDER BY t.parent_id, t.id
+    </select>
+
+    <select id="findReplies" resultMap="comment">
+        <include refid="select"/>, 0 AS sibling_count
+        FROM comments c
+        <include refid="joins"/>
+        WHERE c.parent_id = #{rootId}
+          AND c.deleted_at IS NULL
+        <if test="afterId != null">
+          AND c.id &gt; #{afterId}
+        </if>
+        ORDER BY c.id
+        LIMIT #{limit}
+    </select>
+
+    <select id="findById" resultMap="comment">
+        <include refid="select"/>, 0 AS sibling_count
+        FROM comments c
+        <include refid="joins"/>
+        WHERE c.id = #{id}
+          AND c.deleted_at IS NULL
+    </select>
+
+    <insert id="insert" parameterType="dev.laplap.comment.NewComment" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO comments (lap_id, user_id, parent_id, mentioned_user_id, content)
+        VALUES (#{lapId}, #{userId}, #{parentId}, #{mentionedUserId}, #{content})
+    </insert>
+
+    <update id="updateContent">
+        UPDATE comments
+        SET content = #{content},
+            edited_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDelete">
+        UPDATE comments
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteReplies">
+        UPDATE comments
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE parent_id = #{rootId}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="addCommentCount">
+        UPDATE laps
+        SET comment_count = comment_count + #{delta}
+        WHERE id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>
