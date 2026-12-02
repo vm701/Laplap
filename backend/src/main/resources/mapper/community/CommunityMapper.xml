@@ -27,7 +27,7 @@
     <resultMap id="downloadStats" type="dev.laplap.community.DownloadStats">
         <constructor>
             <arg column="records" javaType="_int"/>
-            <arg column="last_downloaded_at" javaType="java.time.Instant"/>
+            <arg column="live_downloaded_at" javaType="java.time.Instant"/>
             <arg column="latest_live_copy_id" javaType="java.lang.Long"/>
         </constructor>
     </resultMap>
@@ -152,7 +152,7 @@
 
     <select id="downloadStats" resultMap="downloadStats">
         SELECT COUNT(*) AS records,
-               MAX(d.downloaded_at) AS last_downloaded_at,
+               MAX(CASE WHEN c.deleted_at IS NULL THEN d.downloaded_at END) AS live_downloaded_at,
                MAX(CASE WHEN c.deleted_at IS NULL THEN c.id END) AS latest_live_copy_id
         FROM lap_downloads d
         JOIN laps c ON c.id = d.copied_lap_id

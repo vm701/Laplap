@@ -48,4 +48,19 @@
           AND deleted_at IS NULL
     </update>
 
+    <select id="lockById" resultType="java.lang.Long">
+        SELECT id
+        FROM users
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+        FOR UPDATE
+    </select>
+
+    <update id="updateProfileImageKey">
+        UPDATE users
+        SET profile_image_key = #{key}
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
 </mapper>

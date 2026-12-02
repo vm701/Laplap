@@ -11,12 +11,14 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.laplap.comment.CommentDtos.CommentView;
 import dev.laplap.comment.CommentDtos.CommentWriteRequest;
 import dev.laplap.common.error.ApiException;
+import dev.laplap.common.error.ErrorCode;
 import dev.laplap.common.error.ErrorResponse.FieldError;
 import dev.laplap.common.web.Cursor;
 import dev.laplap.common.web.PageResponse;
 import dev.laplap.community.CommunityMapper;
 import dev.laplap.lap.LapRow;
 import dev.laplap.lap.Visibility;
+import dev.laplap.notification.NotificationService;
 
 /**
  * Comments of a published lap (C0002-06, D-12): two levels, roots newest first (10 per page), replies oldest
@@ -37,9 +39,12 @@ public class CommentService {
 
 	private final CommunityMapper community;
 
-	CommentService(CommentMapper comments, CommunityMapper community) {
+	private final NotificationService notifications;
+
+	CommentService(CommentMapper comments, CommunityMapper community, NotificationService notifications) {
 		this.comments = comments;
 		this.community = community;
+		this.notifications = notifications;
 	}
 
 	@Transactional(readOnly = true)
@@ -64,9 +69,9 @@ public class CommentService {
 	/** "View N more replies": the replies of one root after the cursor, oldest first. */
 	@Transactional(readOnly = true)
 	public PageResponse<CommentView> replies(long viewerId, long rootId, String cursorText, Integer size) {
-		CommentRow root = comments.findById(rootId).filter(c -> c.parentId() == null)
-				.orElseThrow(ApiException::notFound);
-		requirePublished(community.findViewable(root.lapId(), viewerId));
+		long lapId = comments.findLapIdAnyState(rootId).orElseThrow(CommentService::commentGone);
+		requirePublished(community.findViewable(lapId, viewerId));
+		comments.findById(rootId).filter(c -> c.parentId() == null).orElseThrow(CommentService::commentGone);
 		int limit = PageResponse.clampSize(size);
 		Cursor cursor = Cursor.decode(cursorText);
 		return PageResponse.of(comments.findReplies(rootId, cursor == null ? null : cursor.id(), limit + 1), limit,
@@ -80,23 +85,28 @@ public class CommentService {
 	@Transactional
 	public CommentView create(long userId, long lapId, CommentWriteRequest body) {
 		String content = content(body.content());
-		requirePublished(community.findForUpdate(lapId));
+		LapRow lap = requirePublished(community.findForUpdate(lapId));
 		Long rootId = null;
+		Long rootAuthorId = null;
 		Long mentionedUserId = null;
 		if (body.parentId() != null) {
 			CommentRow parent = comments.findById(body.parentId()).filter(c -> c.lapId() == lapId)
-					.orElseThrow(ApiException::notFound);
+					.orElseThrow(CommentService::commentGone);
 			if (parent.parentId() == null) {
 				rootId = parent.id();
+				rootAuthorId = parent.userId();
 			}
 			else {
 				rootId = parent.parentId();
+				rootAuthorId = comments.findById(rootId).map(CommentRow::userId).orElse(null);
 				mentionedUserId = parent.userId() == userId ? null : parent.userId();
 			}
 		}
 		NewComment row = new NewComment(lapId, userId, rootId, mentionedUserId, content);
 		comments.insert(row);
 		comments.addCommentCount(lapId, 1);
+		// T0004-02: LAP_COMMENTED for the owner, COMMENT_REPLIED for the root's author and the mentioned user.
+		notifications.commented(userId, lapId, lap.userId(), row.getId(), rootAuthorId, mentionedUserId);
 		CommentRow saved = comments.findById(row.getId()).orElseThrow(ApiException::notFound);
 		return rootId == null ? rootView(saved, List.of(), userId) : CommentView.reply(saved, userId);
 	}
@@ -105,9 +115,8 @@ public class CommentService {
 	@Transactional
 	public CommentView update(long userId, long id, CommentWriteRequest body) {
 		String content = content(body.content());
-		CommentRow comment = own(userId, id);
-		requirePublished(community.findForUpdate(comment.lapId()));
-		comments.updateContent(id, content);
+		CommentRow comment = lockLapThenOwn(userId, id);
+		comments.updateContent(comment.id(), content);
 		CommentRow saved = comments.findById(id).orElseThrow(ApiException::notFound);
 		return CommentView.reply(saved, userId);
 	}
@@ -115,8 +124,7 @@ public class CommentService {
 	/** Only the author may delete; a root takes its replies with it (DB-02). */
 	@Transactional
 	public void delete(long userId, long id) {
-		CommentRow comment = own(userId, id);
-		requirePublished(community.findForUpdate(comment.lapId()));
+		CommentRow comment = lockLapThenOwn(userId, id);
 		int removed = comments.softDelete(id);
 		if (removed == 0) {
 			return;
@@ -127,8 +135,19 @@ public class CommentService {
 		comments.addCommentCount(comment.lapId(), -removed);
 	}
 
-	private CommentRow own(long userId, long id) {
-		return comments.findById(id).filter(c -> c.userId() == userId).orElseThrow(ApiException::notFound);
+	/**
+	 * DEL-03: the lap is checked (and locked, same lock order as every other write) before the comment, so a
+	 * comment that went with its lap is a plain 404 for the lap; a lap that is still there but a comment that
+	 * is gone or someone else's is {@code COMMENT_NOT_FOUND}.
+	 */
+	private CommentRow lockLapThenOwn(long userId, long id) {
+		long lapId = comments.findLapIdAnyState(id).orElseThrow(CommentService::commentGone);
+		requirePublished(community.findForUpdate(lapId));
+		return comments.findById(id).filter(c -> c.userId() == userId).orElseThrow(CommentService::commentGone);
+	}
+
+	private static ApiException commentGone() {
+		return new ApiException(ErrorCode.COMMENT_NOT_FOUND);
 	}
 
 	/** Comments exist only on published laps; anything else is 404 like a missing lap (SEC-10, DEL-01). */

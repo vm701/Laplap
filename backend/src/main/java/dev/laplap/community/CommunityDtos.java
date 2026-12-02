@@ -16,7 +16,7 @@ public final class CommunityDtos {
 	/** A user as lists and details show them: avatar and username (M0007-05, C0002-01). */
 	public record UserRef(String username, String profileImageUrl) {
 
-		static UserRef of(String username, String profileImageKey) {
+		public static UserRef of(String username, String profileImageKey) {
 			return new UserRef(username, User.imageUrl(profileImageKey));
 		}
 

@@ -200,6 +200,35 @@ class CommentTest {
 		comment(bob, lap, "late", null).andExpect(status().isNotFound());
 	}
 
+	/** DEL-03: a deleted comment is COMMENT_NOT_FOUND while its lap is there; a gone lap stays plain NOT_FOUND. */
+	@Test
+	void aDeletedCommentIsToldApartFromADeletedLap_DEL03() throws Exception {
+		Browser alice = signedIn(mvc);
+		long lap = published(alice, "Thread");
+		Browser bob = signedIn(mvc);
+		long root = post(bob, lap, "root", null);
+		long reply = post(bob, lap, "reply", root);
+		bob.perform(delete("/api/comments/{id}", root)).andExpect(status().isNoContent());
+
+		// Answering a deleted comment (root or one of its replies), editing or deleting it again.
+		comment(alice, lap, "late reply", root).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+		comment(alice, lap, "late reply", reply).andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+		edit(bob, root, "edit").andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+		bob.perform(delete("/api/comments/{id}", reply)).andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+		alice.get("/api/comments/{id}/replies", root).andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+		// Someone else's comment looks the same as a deleted one (SEC-10).
+		long other = post(bob, lap, "bob's", null);
+		edit(alice, other, "hijack").andExpect(jsonPath("$.code").value("COMMENT_NOT_FOUND"));
+
+		// Once the lap is gone (its comments went with it) every call is about the lap.
+		remove(alice, lap).andExpect(status().isNoContent());
+		edit(bob, other, "edit").andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+		bob.perform(delete("/api/comments/{id}", other)).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+		comment(bob, lap, "reply", other).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+		bob.get("/api/comments/{id}/replies", other).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+	}
+
 	private static JsonNode wrap(JsonNode array) {
 		return dev.laplap.lap.LapTestSupport.JSON.createObjectNode().set("items", array);
 	}

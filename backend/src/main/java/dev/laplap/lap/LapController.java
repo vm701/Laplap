@@ -46,8 +46,9 @@ class LapController {
 	PageResponse<LapSummary> search(@AuthenticationPrincipal AuthUser me,
 			@RequestParam(required = false) String title, @RequestParam(required = false) Instant from,
 			@RequestParam(required = false) Instant to, @RequestParam(required = false) Visibility visibility,
-			@RequestParam(required = false) String cursor, @RequestParam(required = false) Integer size) {
-		return laps.search(me.id(), title, from, to, visibility, cursor, size);
+			@RequestParam(required = false) LapSort sort, @RequestParam(required = false) String cursor,
+			@RequestParam(required = false) Integer size) {
+		return laps.search(me.id(), title, from, to, visibility, sort, cursor, size);
 	}
 
 	@PostMapping

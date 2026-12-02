@@ -17,7 +17,7 @@ import CommentSection from '@/components/comments/CommentSection.vue'
 import { communityApi, type LapDetail } from '@/api/community'
 import { useCurrentModal } from '@/components/modal/modalContext'
 import { useDialog } from '@/composables/useDialog'
-import { useLapDetail } from '@/composables/useLapDetail'
+import { useAppModals } from '@/composables/useAppModals'
 import { downloadButton, toggledLike } from '@/lib/community'
 import { useLapsStore } from '@/stores/laps'
 import { useModalStore } from '@/stores/modals'
@@ -37,7 +37,7 @@ const modal = useCurrentModal()
 const modals = useModalStore()
 const dialog = useDialog()
 const laps = useLapsStore()
-const { openLap, openProfile } = useLapDetail()
+const { openLap, openProfile } = useAppModals()
 
 const lap = ref<LapDetail | null>(null)
 const failedToLoad = ref<string | null>(null)
@@ -56,6 +56,8 @@ async function load() {
   failedToLoad.value = null
   try {
     lap.value = await communityApi.detail(props.lapId)
+    // Opened from a link (COM-06) the title is not known beforehand.
+    modal.setTitle(lap.value.title)
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return missing()
     failedToLoad.value = e instanceof Error ? e.message : 'Could not load this lap.'
@@ -125,8 +127,7 @@ async function downloadLap() {
 }
 
 function goToLap(id: number) {
-  modals.closeAll()
-  void router.push(`/app/laps/${id}`)
+  void modals.closeAllAndGo(() => router.push(`/app/laps/${id}`))
 }
 
 function onCommentCount(delta: number) {
@@ -222,9 +223,21 @@ onMounted(load)
             </span>
           </div>
           <div class="actions">
-            <button v-if="lap.mine" type="button" class="btn btn-primary" @click="goToLap(lap.id)">
-              <AppIcon name="edit" :size="16" /> Edit
-            </button>
+            <template v-if="lap.mine">
+              <!-- C0002-02: shown but disabled on my own published lap (the server refuses it too) -->
+              <button
+                v-if="published"
+                type="button"
+                class="btn btn-secondary"
+                disabled
+                title="You can't download your own lap"
+              >
+                <AppIcon name="download" :size="16" /> Download
+              </button>
+              <button type="button" class="btn btn-primary" @click="goToLap(lap.id)">
+                <AppIcon name="edit" :size="16" /> Edit
+              </button>
+            </template>
             <template v-else-if="download">
               <button
                 v-if="lap.download?.state === 'DOWNLOADED' && lap.download.copyLapId"

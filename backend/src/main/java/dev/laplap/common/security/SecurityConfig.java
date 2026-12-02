@@ -1,5 +1,7 @@
 package dev.laplap.common.security;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -53,6 +55,8 @@ public class SecurityConfig {
 		SecurityErrorWriter errors = new SecurityErrorWriter(jsonMapper);
 		http
 				.authorizeHttpRequests(auth -> auth
+						// SSE (12장): the async and error dispatches of an already authorized request.
+						.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
 						.requestMatchers("/api/auth/**", "/api/meta").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/files/**").permitAll()
 						.requestMatchers("/api/**").authenticated()

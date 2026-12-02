@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.follow.FollowMapper">
+
+    <resultMap id="row" type="dev.laplap.follow.FollowRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="followed_at" javaType="java.time.Instant"/>
+            <arg column="username" javaType="string"/>
+            <arg column="profile_image_key" javaType="string"/>
+            <arg column="i_follow" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <update id="reactivate">
+        <!-- soft-delete: exempt — this statement exists to bring a soft-deleted row back (DB-04). -->
+        UPDATE follows
+        SET deleted_at = NULL,
+            followed_at = CURRENT_TIMESTAMP(3)
+        WHERE follower_id = #{followerId}
+          AND followee_id = #{followeeId}
+          AND deleted_at IS NOT NULL
+    </update>
+
+    <insert id="insert">
+        INSERT IGNORE INTO follows (follower_id, followee_id, followed_at)
+        VALUES (#{followerId}, #{followeeId}, CURRENT_TIMESTAMP(3))
+    </insert>
+
+    <update id="softDelete">
+        UPDATE follows
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE follower_id = #{followerId}
+          AND followee_id = #{followeeId}
+          AND deleted_at IS NULL
+    </update>
+
+    <select id="isFollowing" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM follows
+            WHERE follower_id = #{followerId}
+              AND followee_id = #{followeeId}
+              AND deleted_at IS NULL
+        )
+    </select>
+
+    <select id="countFollowing" resultType="_int">
+        SELECT COUNT(*)
+        FROM follows f
+        JOIN users u ON u.id = f.followee_id AND u.deleted_at IS NULL
+        WHERE f.follower_id = #{userId}
+          AND f.deleted_at IS NULL
+    </select>
+
+    <select id="countFollowers" resultType="_int">
+        SELECT COUNT(*)
+        FROM follows f
+        JOIN users u ON u.id = f.follower_id AND u.deleted_at IS NULL
+        WHERE f.followee_id = #{userId}
+          AND f.deleted_at IS NULL
+    </select>
+
+    <!-- Keyset over (followed_at DESC, id DESC): ix_follows_follower_list / ix_follows_followee_list. -->
+    <sql id="cursor">
+        <if test="cursorId != null">
+          AND (f.followed_at &lt; #{cursorAt} OR (f.followed_at = #{cursorAt} AND f.id &lt; #{cursorId}))
+        </if>
+        ORDER BY f.followed_at DESC, f.id DESC
+        LIMIT #{limit}
+    </sql>
+
+    <select id="findFollowing" resultMap="row">
+        SELECT f.id, f.followed_at, u.username, u.profile_image_key, TRUE AS i_follow
+        FROM follows f
+        JOIN users u ON u.id = f.followee_id AND u.deleted_at IS NULL
+        WHERE f.follower_id = #{userId}
+          AND f.deleted_at IS NULL
+        <include refid="cursor"/>
+    </select>
+
+    <select id="findFollowers" resultMap="row">
+        SELECT f.id, f.followed_at, u.username, u.profile_image_key,
+               EXISTS (SELECT 1 FROM follows b
+                       WHERE b.follower_id = #{userId}
+                         AND b.followee_id = f.follower_id
+                         AND b.deleted_at IS NULL) AS i_follow
+        FROM follows f
+        JOIN users u ON u.id = f.follower_id AND u.deleted_at IS NULL
+        WHERE f.followee_id = #{userId}
+          AND f.deleted_at IS NULL
+        <include refid="cursor"/>
+    </select>
+
+</mapper>

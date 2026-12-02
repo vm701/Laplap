@@ -45,7 +45,13 @@ public enum ErrorCode {
 	/** C0002-02: the owner cannot like or download their own lap. */
 	OWN_LAP(HttpStatus.FORBIDDEN, "You can't do this with your own lap."),
 	/** C0002-05: a live copy exists and the original has not changed since. */
-	ALREADY_DOWNLOADED(HttpStatus.CONFLICT, "You already have the latest version of this lap.");
+	ALREADY_DOWNLOADED(HttpStatus.CONFLICT, "You already have the latest version of this lap."),
+
+	// --- M6 social ---
+	/** DEL-03: the lap is fine but the comment (or the comment being answered) is gone or not yours. */
+	COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "This comment has been deleted."),
+	/** C0003-02: nobody can follow themselves. */
+	CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "You can't follow yourself.");
 
 	private final HttpStatus status;
 	private final String defaultMessage;

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { markRaw, ref, type Component } from 'vue'
+import type { ModalRoute } from '@/lib/modalRoute'
 
 /**
  * Programmatic modal stack (COM-06). Screens such as P0001, T0001 or C0002 are opened with
@@ -10,6 +11,8 @@ export interface ModalOptions {
   title?: string
   size?: 'sm' | 'md' | 'lg'
   closeOnBackdrop?: boolean
+  /** COM-06: profile and lap modals appear in the URL (`?m=`), see useModalRouteSync. */
+  route?: ModalRoute
 }
 
 export interface ModalEntry {
@@ -62,10 +65,35 @@ export const useModalStore = defineStore('modals', () => {
     for (const entry of entries.value) close(entry.id)
   }
 
+  /** True while `closeAllAndGo` navigates: the URL sync (COM-06) leaves the location to that navigation. */
+  const leaving = ref(false)
+
+  /** Closes every modal and goes somewhere else (e.g. Edit → the editor). */
+  async function closeAllAndGo(go: () => Promise<unknown>): Promise<void> {
+    leaving.value = true
+    closeAll()
+    try {
+      await go()
+    } finally {
+      leaving.value = false
+    }
+  }
+
+  /** A modal whose URL part changes while it stays open (a profile tab). */
+  function setRoute(id: number, route: ModalRoute) {
+    const entry = entries.value.find((e) => e.id === id)
+    if (entry?.options.route) entry.options.route = route
+  }
+
+  function setTitle(id: number, title: string) {
+    const entry = entries.value.find((e) => e.id === id)
+    if (entry) entry.options.title = title
+  }
+
   function remove(id: number) {
     const index = entries.value.findIndex((e) => e.id === id)
     if (index !== -1) entries.value.splice(index, 1)
   }
 
-  return { entries, open, close, closeTop, closeAll, remove }
+  return { entries, leaving, open, close, closeTop, closeAll, closeAllAndGo, setRoute, setTitle, remove }
 })

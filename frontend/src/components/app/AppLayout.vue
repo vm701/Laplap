@@ -1,13 +1,18 @@
 <script setup lang="ts">
 /**
  * Layout of the app screens with the sidebar (8.1). On desktop the sidebar can be hidden and the choice is
- * remembered (SB-07); on small screens it becomes a drawer (COM-01).
+ * remembered (SB-07); on small screens it becomes a drawer (COM-01). It also keeps the profile and lap modals in
+ * the URL (COM-06) and the real-time notification stream open while someone is signed in (12장).
  */
 import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppSidebar from './AppSidebar.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { SIDEBAR_KEY } from './sidebarContext'
+import { useAppModals } from '@/composables/useAppModals'
+import { useModalRouteSync } from '@/composables/useModalRouteSync'
+import { useAuthStore } from '@/stores/auth'
+import { useNotificationsStore } from '@/stores/notifications'
 
 const STORAGE_KEY = 'laplap:sidebar-open'
 const MOBILE_QUERY = '(max-width: 900px)'
@@ -21,6 +26,20 @@ function storedOpen(): boolean {
 }
 
 const route = useRoute()
+const auth = useAuthStore()
+const notifications = useNotificationsStore()
+const { openRoute } = useAppModals()
+useModalRouteSync(openRoute)
+
+watch(
+  () => auth.user?.id ?? null,
+  (id) => {
+    if (id === null) notifications.reset()
+    else notifications.connect()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => notifications.disconnect())
 const mobile = ref(false)
 const desktopOpen = ref(storedOpen())
 const drawerOpen = ref(false)
@@ -45,7 +64,7 @@ watch(desktopOpen, (open) => {
     // ignore
   }
 })
-watch(() => route.fullPath, () => (drawerOpen.value = false))
+watch(() => route.path, () => (drawerOpen.value = false))
 
 function openSidebar() {
   if (mobile.value) drawerOpen.value = true
@@ -90,7 +109,8 @@ function onDrawerKeydown(event: KeyboardEvent) {
       </button>
       <RouterView v-slot="{ Component, route: child }">
         <Transition name="page" mode="out-in">
-          <component :is="Component" :key="child.fullPath" />
+          <!-- Keyed by path, not fullPath: opening a modal changes only ?m= and must not remount the screen. -->
+          <component :is="Component" :key="child.path" />
         </Transition>
       </RouterView>
     </main>

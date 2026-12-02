@@ -7,7 +7,7 @@ public enum DownloadState {
 
 	/** No live copy: {@code Download}. */
 	DOWNLOAD,
-	/** A live copy exists but the original's title or items changed after the last download. */
+	/** A live copy exists but the original's title or items changed after the newest live copy was made. */
 	DOWNLOAD_AGAIN,
 	/** A live copy of the current content exists: {@code Downloaded} (disabled). */
 	DOWNLOADED;
@@ -17,7 +17,7 @@ public enum DownloadState {
 		if (stats.latestLiveCopyId() == null) {
 			return DOWNLOAD;
 		}
-		if (stats.lastDownloadedAt() == null || contentUpdatedAt.isAfter(stats.lastDownloadedAt())) {
+		if (stats.liveDownloadedAt() == null || contentUpdatedAt.isAfter(stats.liveDownloadedAt())) {
 			return DOWNLOAD_AGAIN;
 		}
 		return DOWNLOADED;

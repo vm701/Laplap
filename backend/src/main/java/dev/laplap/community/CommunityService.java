@@ -27,6 +27,7 @@ import dev.laplap.lap.LapMapper;
 import dev.laplap.lap.LapRow;
 import dev.laplap.lap.NewLap;
 import dev.laplap.lap.Visibility;
+import dev.laplap.notification.NotificationService;
 import dev.laplap.user.User;
 import dev.laplap.user.UserMapper;
 
@@ -46,10 +47,14 @@ public class CommunityService {
 
 	private final UserMapper users;
 
-	CommunityService(CommunityMapper community, LapMapper laps, UserMapper users) {
+	private final NotificationService notifications;
+
+	CommunityService(CommunityMapper community, LapMapper laps, UserMapper users,
+			NotificationService notifications) {
 		this.community = community;
 		this.laps = laps;
 		this.users = users;
+		this.notifications = notifications;
 	}
 
 	/** M0007-01..04: published laps, filtered and sorted, 20 per page by default. */
@@ -115,6 +120,9 @@ public class CommunityService {
 			int delta = liked ? 1 : -1;
 			community.addLikeCount(id, delta);
 			count += delta;
+			if (liked) {
+				notifications.lapLiked(lap.userId(), userId, id);
+			}
 		}
 		return new LikeResponse(liked, count);
 	}

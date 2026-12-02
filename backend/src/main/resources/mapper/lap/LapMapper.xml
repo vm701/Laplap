@@ -89,10 +89,27 @@
         <if test="visibility != null">
           AND visibility = #{visibility}
         </if>
+        <!-- T0001-02: the order comes from a fixed list with <choose>, never spliced in (SEC-07). -->
         <if test="cursorAt != null">
+            <choose>
+                <when test="sort.name() == 'OLDEST'">
+          AND (created_at &gt; #{cursorAt} OR (created_at = #{cursorAt} AND id &gt; #{cursorId}))
+                </when>
+                <when test="sort.name() == 'STATUS'">
+          AND (visibility &lt; #{cursorVisibility} OR (visibility = #{cursorVisibility} AND
+               (created_at &lt; #{cursorAt} OR (created_at = #{cursorAt} AND id &lt; #{cursorId}))))
+                </when>
+                <otherwise>
           AND (created_at &lt; #{cursorAt} OR (created_at = #{cursorAt} AND id &lt; #{cursorId}))
+                </otherwise>
+            </choose>
         </if>
-        ORDER BY created_at DESC, id DESC
+        <choose>
+            <when test="sort.name() == 'OLDEST'">ORDER BY created_at ASC, id ASC</when>
+            <!-- 'PUBLISHED' > 'PRIVATE', so DESC puts published laps first (ix_laps_user_visibility_created). -->
+            <when test="sort.name() == 'STATUS'">ORDER BY visibility DESC, created_at DESC, id DESC</when>
+            <otherwise>ORDER BY created_at DESC, id DESC</otherwise>
+        </choose>
         LIMIT #{limit}
     </select>
 

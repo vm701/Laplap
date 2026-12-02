@@ -13,6 +13,7 @@ import PlayHistoryModal from '@/components/modals/PlayHistoryModal.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
 import { lapsApi, type Lap } from '@/api/laps'
 import { useDialog } from '@/composables/useDialog'
+import { onlyModalsChanged } from '@/lib/modalRoute'
 import {
   backupDiffers,
   clearBackup,
@@ -301,7 +302,8 @@ async function confirmLeave(): Promise<boolean> {
 }
 
 onBeforeRouteLeave(confirmLeave)
-onBeforeRouteUpdate(confirmLeave)
+// Opening or closing a profile / lap modal only changes `?m=` (COM-06): that is not leaving the lap.
+onBeforeRouteUpdate((to, from) => (onlyModalsChanged(to, from) ? true : confirmLeave()))
 
 // --- toolbar actions ---
 

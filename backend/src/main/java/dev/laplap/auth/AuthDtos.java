@@ -25,7 +25,7 @@ public final class AuthDtos {
 
 	public record UserView(long id, String username, String profileImageUrl) {
 
-		static UserView of(User user) {
+		public static UserView of(User user) {
 			return new UserView(user.id(), user.username(), user.profileImageUrl());
 		}
 

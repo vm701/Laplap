@@ -11,7 +11,7 @@ import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
 import { communityApi, type CommunityLap, type CommunitySort, type LapDetail } from '@/api/community'
 import { useInfiniteList } from '@/composables/useInfiniteList'
-import { useLapDetail } from '@/composables/useLapDetail'
+import { useAppModals } from '@/composables/useAppModals'
 import { formatDateTime, localDateRangeToUtc } from '@/utils/time'
 
 const SORTS: { value: CommunitySort; label: string }[] = [
@@ -23,7 +23,7 @@ const SORTS: { value: CommunitySort; label: string }[] = [
 
 const sidebar = inject(SIDEBAR_KEY, null)
 const sidebarHidden = computed(() => (sidebar ? !sidebar.isVisible() : false))
-const { openLap, openProfile } = useLapDetail()
+const { openLap, openProfile } = useAppModals()
 
 /** What is typed in the form; it is applied only on Search (or Enter). */
 const form = ref({ title: '', publisher: '', from: '', to: '' })
@@ -163,15 +163,18 @@ onMounted(() => void list.reset())
             <div class="row-body">
               <span class="title">{{ lap.title }}</span>
               <span class="meta">
-                <button
-                  type="button"
-                  class="author"
-                  :title="`Open @${lap.author.username}'s profile`"
-                  @click.stop="openProfile(lap.author.username)"
-                >
-                  <UserAvatar :username="lap.author.username" :image-url="lap.author.profileImageUrl" :size="20" />
-                  {{ lap.author.username }}
-                </button>
+                <span class="byline">
+                  <span>by</span>
+                  <button
+                    type="button"
+                    class="author"
+                    :title="`Open @${lap.author.username}'s profile`"
+                    @click.stop="openProfile(lap.author.username)"
+                  >
+                    <UserAvatar :username="lap.author.username" :image-url="lap.author.profileImageUrl" :size="20" />
+                    {{ lap.author.username }}
+                  </button>
+                </span>
                 <time :datetime="lap.publishedAt">{{ formatDateTime(lap.publishedAt) }}</time>
               </span>
             </div>
@@ -361,6 +364,11 @@ h1 {
   gap: var(--space-3);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+.byline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .author {
   position: relative;

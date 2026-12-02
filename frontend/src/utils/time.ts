@@ -36,6 +36,11 @@ export function formatDateTime(value: string | Date, timeZone?: string): string 
 }
 
 /** `Nov 29, 2026`. */
+/** `10:05 AM` in the browser time zone (TZ-01). */
+export function formatTime(value: string | Date): string {
+  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(toDate(value))
+}
+
 export function formatDate(value: string | Date, timeZone?: string): string {
   const get = partsOf(toDate(value), { year: 'numeric', month: 'short', day: 'numeric' }, timeZone)
   return `${get('month')} ${get('day')}, ${get('year')}`
