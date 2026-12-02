@@ -6,7 +6,8 @@ This file records the concrete shapes as they are implemented.
 ## Conventions
 
 - **Times** are ISO-8601 UTC strings with milliseconds: `2026-11-29T01:00:00.000Z` (TZ-02).
-- **Lists** are cursor based: `?cursor=...&size=20`. (Response shape is defined with the first list endpoint in M3.)
+- **Lists** are cursor based: `?cursor=...&size=20` (default 20, max 50) and answer `{ "items": [...], "nextCursor": "..." }`.
+  `nextCursor` is opaque text, `null` on the last page; a malformed cursor is `400 BAD_REQUEST`.
 - **Deleted or inaccessible private resources** respond `404` (SEC-10, DEL-01).
 
 ## Errors
@@ -51,6 +52,8 @@ Feature-specific codes:
 | 400 | `SECURITY_CODE_EXPIRED` | Sign-up without a security code in the session (session expired) |
 | 400 | `INVALID_RESET` | Password reset: wrong username or security code (one message) |
 | 429 | `RESET_LOCKED` | 5 wrong security codes for this username: reset blocked for 15 minutes |
+| 409 | `LAP_VERSION_CONFLICT` | Lap save with a stale `version` (changed elsewhere, DB-05) |
+| 400 | `LAP_TOO_MANY_ITEMS` | More than 100 items in one lap (5.5) |
 
 The frontend client (`frontend/src/utils/api.ts`) turns these into `ApiError { status, code, message, fieldErrors }`;
 network failures become `status: 0, code: "NETWORK_ERROR"`.
@@ -80,6 +83,50 @@ network failures become `status: 0, code: "NETWORK_ERROR"`.
   uppercase letter, a lowercase letter, a number and a symbol.
 - `securityCode` ignores case, spaces and hyphens.
 - Rate limits per client IP: sign-in 10/min, username check 30/min, sign-up 10/h, security code 30/min, reset 20/h.
+
+## Laps (M0005, SB-04/05, P0002)
+
+All lap endpoints are for the signed-in owner. Someone else's lap and a deleted lap are both `404 NOT_FOUND`
+on every endpoint (SEC-10, DEL-01).
+
+```jsonc
+// Item: items are sent and returned in pre-order (1, 2, 2-1, 2-2, 3 …)
+{ "key": "0b6c…uuid", "parentKey": null, "content": "Intro", "durationSec": 60,
+  "bgColor": "#E3F2FF", "textColor": null }
+
+// Lap
+{ "id": 7, "title": "Interview prep", "visibility": "PRIVATE", "publishedAt": null,
+  "contentUpdatedAt": "…", "createdAt": "…", "updatedAt": "…", "version": 3,
+  "likeCount": 0, "commentCount": 0, "downloadCount": 0, "sourceLapId": null, "items": [Item] }
+
+// LapSummary (lists)
+{ "id": 7, "title": "…", "visibility": "PUBLISHED", "createdAt": "…", "publishedAt": "…",
+  "likeCount": 0, "commentCount": 0, "downloadCount": 0 }
+```
+
+| Method & path | Body / query | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /api/laps/recent?from=&to=` | UTC range `[from, to)` of `createdAt`, at most 31 days | `200 { "items": [LapSummary] }` newest first | 400 |
+| `GET /api/laps?title=&from=&to=&visibility=&cursor=&size=` | title: contains, case-insensitive; from/to: UTC range of `createdAt`; visibility: `PRIVATE`/`PUBLISHED` (omit for all) | `200 { items: [LapSummary], nextCursor }` newest first | 400 |
+| `POST /api/laps` | `{ title, items: [Item] }` | `201 Lap` (version 0) | 400 `VALIDATION_FAILED` / `LAP_TOO_MANY_ITEMS` |
+| `GET /api/laps/{id}` | — | `200 Lap` | 404 |
+| `PUT /api/laps/{id}` | `{ title, version, items: [Item] }` — the whole lap | `200 Lap` | 400, 404, 409 `LAP_VERSION_CONFLICT` |
+| `PATCH /api/laps/{id}/visibility` | `{ "visibility": "PUBLISHED" }` | `200 { visibility, publishedAt }` | 400, 404 |
+| `DELETE /api/laps/{id}` | — | `204` | 404 |
+
+Save rules (M0005-23, DB-05):
+- Items are matched by `key` (client UUID): new keys are inserted, changed items updated, missing items soft-deleted;
+  unchanged items are not written. A key deleted earlier in the same lap may come back (its row is reactivated).
+- `version` must equal the stored version, otherwise `409`. A save that changes nothing keeps the version;
+  any change increments it and moves `contentUpdatedAt`. Visibility changes never touch `version`.
+- Title: blank → `New Lap`, at most 100 characters. Items: at most 100; `content` ≤ 500 characters;
+  `durationSec` 0–359999 (99:59:59); colors `#RRGGBB` (stored upper-case) or `null`; a sub-item's `parentKey`
+  must be the top-level item right above it, and sub-items cannot have sub-items (depth ≤ 2).
+  Validation errors name the field, e.g. `items[2].parentKey`.
+- `publishedAt` is set on every `PRIVATE → PUBLISHED` change. Likes, comments and downloads are kept when a lap
+  goes back to `PRIVATE` (D-11).
+- `DELETE` soft-deletes the lap with its items, play histories (+ items), comments, likes and the download records
+  whose source is this lap. Notifications and a copy's own download record stay (DB-02, C0002-05).
 
 ## Meta
 

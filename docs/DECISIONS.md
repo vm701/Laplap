@@ -55,3 +55,26 @@ Format: `date · milestone · decision — reason`.
 - 2026-12-02 · M2 · Frontend: usernames are lowercased while typing; `?redirect=` after sign-in accepts only in-app paths (`/…`, not `//`, not `/signin`/`/signup`); a `401 UNAUTHORIZED` from any API call signs the store out and sends `/app/**` pages to `/signin`.
 - 2026-12-02 · M2 · Until the editor exists (M3), the `/app` placeholder shows "Signed in as … · Sign out" so the account flow can be tried end to end.
 - 2026-12-02 · M2 · Mapper rule test: every `<select>`/`<update>` in `mapper/**/*.xml` must contain `deleted_at IS NULL`, `<delete>` and `${}` are forbidden; an intentional exception is marked `<!-- soft-delete: exempt -->` (DB-03, SEC-07).
+
+## M3 — Lap editor
+
+- 2026-12-02 · M3 · `PATCH /api/laps/{id}/visibility` is built in M3 because the Private/Published button is part of M0005; follower notifications are added in M6.
+- 2026-12-02 · M3 · `published_at` is set on every PRIVATE → PUBLISHED change (re-publishing moves the lap to the top of "latest"); visibility changes do not bump `version`, so an open editor never gets a 409 for them.
+- 2026-12-02 · M3 · A save that changes nothing keeps `version` and `content_updated_at`; only real title/item changes count as a content update (C0002-05 "updated" check).
+- 2026-12-02 · M3 · Items travel as a pre-ordered list with `parentKey`; the server derives `sort_order` and `depth` and rejects a sub-item that is not right under its parent. New keys are inserted with `ON DUPLICATE KEY UPDATE … deleted_at = NULL`, so undo after save can bring back a soft-deleted key (DB-04).
+- 2026-12-02 · M3 · Lengths (title 100, content 500) count Unicode code points on both sides, matching MySQL `VARCHAR` characters; the browser trims over-long input instead of using `maxlength` (which counts UTF-16 units).
+- 2026-12-02 · M3 · List cursor = base64url of `createdAtMillis:id` (keyset over `(created_at DESC, id DESC)`); page size default 20, max 50. Title search escapes `% _ !` and uses `LIKE … ESCAPE '!'`.
+- 2026-12-02 · M3 · Sidebar asks `GET /api/laps/recent` for the last 7 local days (local midnight 6 days ago → local midnight tomorrow, converted to UTC, TZ-04); the server caps the range at 31 days.
+- 2026-12-02 · M3 · Drag and drop is our own pointer-events code (no library): SortableJS-style libraries cannot project a drop depth from the horizontal offset. Dragged cards stay in place (dimmed) so the other cards never move during a drag; the drop depth is clamped by the neighbors (`projectDrop`) and the marker turns red where a block with sub-items would become a sub-item.
+- 2026-12-02 · M3 · Animations of structural changes use a small FLIP helper (transform only) triggered only when the order/parent structure changes, not on typing.
+- 2026-12-02 · M3 · Keyboard: Tab / Shift+Tab nest only **selected** cards; inside an input Tab keeps moving focus (accessibility). Outdent works like a bulleted list: following siblings become sub-items of the outdented item. Clicking into a field clears the card selection (like Notion). Undo/redo is the editor's own when no field is focused; typing in one field within 1 s is one undo step.
+- 2026-12-02 · M3 · Copy/paste uses an in-app clipboard (Pinia), so it works across laps but not across browser tabs. A sub-item copied alone pastes as a top-level item; a block pasted after a sub-item goes after that parent's block (depth ≤ 2).
+- 2026-12-02 · M3 · Time input accepts `HH:MM:SS`, `H:MM:SS`, `MM:SS` and `SS` and shows `HH:MM:SS` on blur; invalid text blocks Save with an inline error.
+- 2026-12-02 · M3 · Color picker: 18 presets + the system color picker + hex field + "Default" (null = card default). Low-contrast warning below 3:1 (WCAG large text).
+- 2026-12-02 · M3 · Excel: `read-excel-file` (.xlsx), `papaparse` (.csv) and `write-excel-file` (template) — small, maintained, loaded lazily only when used (the npm `xlsx` package is outdated). Excel time cells (day fractions or 1899-12-30 dates) are converted to seconds; sub-item rows may appear anywhere after their parent and are grouped under it; nothing is imported if any row is invalid.
+- 2026-12-02 · M3 · Local backup: `localStorage["laplap:backup:{userId}:{lapId|new}"]`, written 3 s after the last change while unsaved and flushed on `beforeunload`; removed on save or Discard. Restoring keeps the backup's `version`, so a lap changed elsewhere meanwhile gives the usual 409.
+- 2026-12-02 · M3 · After the first save a new lap moves to `/app/laps/{id}` without reloading (selection and undo are kept).
+- 2026-12-02 · M3 · Until M4/M6: History shows a "coming with Play" toast, Play! saves and opens the M4 placeholder, the profile area opens a menu with Sign out only (T0001 and the unread badge come in M6).
+- 2026-12-02 · M3 · Deferred SHOULDs: drag-box selection (M0005-15) and modal ↔ URL query sync (COM-06) — the latter is planned with the stacked profile modals in M6.
+- 2026-12-02 · M3 · Desktop sidebar open/closed is stored in `localStorage["laplap:sidebar-open"]`; below 900 px the sidebar is a drawer that closes on navigation.
+
