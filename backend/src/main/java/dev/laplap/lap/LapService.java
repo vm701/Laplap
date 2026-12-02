@@ -18,11 +18,13 @@ import dev.laplap.common.error.ErrorCode;
 import dev.laplap.common.error.ErrorResponse.FieldError;
 import dev.laplap.common.web.Cursor;
 import dev.laplap.common.web.PageResponse;
+import dev.laplap.common.web.RankCursor;
 import dev.laplap.common.web.SqlLike;
 import dev.laplap.lap.LapDtos.LapSummary;
 import dev.laplap.lap.LapDtos.LapView;
 import dev.laplap.lap.LapDtos.LapWriteRequest;
 import dev.laplap.lap.LapDtos.VisibilityResponse;
+import dev.laplap.notification.NotificationService;
 
 /**
  * The owner's laps: editor (M0005), sidebar (SB-04/05) and View all (P0002).
@@ -38,8 +40,11 @@ public class LapService {
 
 	private final LapMapper laps;
 
-	LapService(LapMapper laps) {
+	private final NotificationService notifications;
+
+	LapService(LapMapper laps, NotificationService notifications) {
 		this.laps = laps;
+		this.notifications = notifications;
 	}
 
 	@Transactional
@@ -108,6 +113,10 @@ public class LapService {
 			laps.upsertItems(inserts);
 		}
 		laps.updateLap(id, next.title(), true);
+		if (current.visibility() == Visibility.PUBLISHED) {
+			// T0004-02: followers hear about content changes of a published lap (at most hourly).
+			notifications.updated(userId, id);
+		}
 		return get(userId, id);
 	}
 
@@ -117,8 +126,12 @@ public class LapService {
 		if (visibility == null) {
 			throw ApiException.validation(List.of(new FieldError("visibility", "must be PRIVATE or PUBLISHED")));
 		}
-		laps.findOwnedForUpdate(id, userId).orElseThrow(ApiException::notFound);
+		LapRow before = laps.findOwnedForUpdate(id, userId).orElseThrow(ApiException::notFound);
 		laps.updateVisibility(id, visibility);
+		if (before.visibility() != Visibility.PUBLISHED && visibility == Visibility.PUBLISHED) {
+			// M0005-05: "your followers will be notified" (FOLLOWEE_PUBLISHED, once per lap and follower).
+			notifications.published(userId, id);
+		}
 		LapRow lap = laps.findOwned(id, userId).orElseThrow(ApiException::notFound);
 		return new VisibilityResponse(lap.visibility(), lap.publishedAt());
 	}
@@ -148,14 +161,29 @@ public class LapService {
 		return laps.findCreatedBetween(userId, from, to, MAX_RECENT_ROWS).stream().map(LapSummary::of).toList();
 	}
 
-	/** P0002-01/02: newest first by creation time, filtered, cursor based. */
+	/**
+	 * P0002-01/02 and T0001-01/02: filtered, cursor based; newest first by creation time unless {@code sort}
+	 * says otherwise. A STATUS cursor carries the row's visibility as a rank (1 = published).
+	 */
 	@Transactional(readOnly = true)
 	public PageResponse<LapSummary> search(long userId, String title, Instant from, Instant to,
-			Visibility visibility, String cursorText, Integer size) {
+			Visibility visibility, LapSort sort, String cursorText, Integer size) {
+		LapSort order = sort == null ? LapSort.LATEST : sort;
 		int limit = PageResponse.clampSize(size);
-		Cursor cursor = Cursor.decode(cursorText);
 		String titleLike = SqlLike.containsOrNull(title);
-		LapSearch search = new LapSearch(userId, titleLike, from, to, visibility,
+		if (order == LapSort.STATUS) {
+			RankCursor cursor = RankCursor.decode(cursorText);
+			Visibility cursorVisibility = cursor == null ? null
+					: cursor.count() == 1 ? Visibility.PUBLISHED : Visibility.PRIVATE;
+			LapSearch search = new LapSearch(userId, titleLike, from, to, visibility, order, cursorVisibility,
+					cursor == null ? null : cursor.at(), cursor == null ? null : cursor.id(), limit + 1);
+			return PageResponse.ofEncoded(laps.search(search), limit,
+					l -> new RankCursor(l.visibility() == Visibility.PUBLISHED ? 1 : 0, l.createdAt(), l.id())
+						.encode(),
+					LapSummary::of);
+		}
+		Cursor cursor = Cursor.decode(cursorText);
+		LapSearch search = new LapSearch(userId, titleLike, from, to, visibility, order, null,
 				cursor == null ? null : cursor.at(), cursor == null ? null : cursor.id(), limit + 1);
 		return PageResponse.of(laps.search(search), limit, l -> new Cursor(l.createdAt(), l.id()), LapSummary::of);
 	}

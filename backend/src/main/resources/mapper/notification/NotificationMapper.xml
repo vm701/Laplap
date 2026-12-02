@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.notification.NotificationMapper">
+
+    <resultMap id="notification" type="dev.laplap.notification.NotificationRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="type" javaType="dev.laplap.notification.NotificationType"/>
+            <arg column="is_read" javaType="_boolean"/>
+            <arg column="created_at" javaType="java.time.Instant"/>
+            <arg column="actor_username" javaType="string"/>
+            <arg column="actor_image_key" javaType="string"/>
+            <arg column="lap_id" javaType="java.lang.Long"/>
+            <arg column="lap_title" javaType="string"/>
+            <arg column="lap_owner_id" javaType="java.lang.Long"/>
+            <arg column="lap_visibility" javaType="dev.laplap.lap.Visibility"/>
+            <arg column="lap_deleted" javaType="_boolean"/>
+            <arg column="comment_id" javaType="java.lang.Long"/>
+            <arg column="comment_content" javaType="string"/>
+            <arg column="comment_deleted" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="target" type="dev.laplap.notification.NotificationTarget">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="recipient_id" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insert" parameterType="dev.laplap.notification.NewNotification" useGeneratedKeys="true"
+            keyProperty="id" keyColumn="id">
+        INSERT IGNORE INTO notifications (recipient_id, type, actor_id, lap_id, comment_id)
+        VALUES (#{recipientId}, #{type}, #{actorId}, #{lapId}, #{commentId})
+    </insert>
+
+    <select id="maxId" resultType="_long">
+        <!-- soft-delete: exempt — only the highest id, as a lower bound for the rows of one fan-out. -->
+        SELECT COALESCE(MAX(id), 0) FROM notifications
+    </select>
+
+    <select id="followerIdsAfter" resultType="java.lang.Long">
+        SELECT f.follower_id
+        FROM follows f
+        JOIN users u ON u.id = f.follower_id AND u.deleted_at IS NULL
+        WHERE f.followee_id = #{followeeId}
+          AND f.follower_id &gt; #{afterId}
+          AND f.deleted_at IS NULL
+        ORDER BY f.follower_id
+        LIMIT #{limit}
+    </select>
+
+    <!-- FOLLOWEE_PUBLISHED has a dedup key, so a follower already told about this lap is skipped (T0004-03). -->
+    <insert id="insertForFollowers">
+        INSERT IGNORE INTO notifications (recipient_id, type, actor_id, lap_id)
+        SELECT f.follower_id, #{type}, #{actorId}, #{lapId}
+        FROM follows f
+        JOIN users u ON u.id = f.follower_id AND u.deleted_at IS NULL
+        WHERE f.followee_id = #{actorId}
+          AND f.follower_id BETWEEN #{fromId} AND #{toId}
+          AND f.deleted_at IS NULL
+    </insert>
+
+    <select id="findCreatedForFollowers" resultMap="target">
+        SELECT n.id, n.recipient_id
+        FROM notifications n
+        WHERE n.type = #{type}
+          AND n.actor_id = #{actorId}
+          AND n.lap_id = #{lapId}
+          AND n.recipient_id BETWEEN #{fromId} AND #{toId}
+          AND n.id &gt; #{afterId}
+          AND n.deleted_at IS NULL
+    </select>
+
+    <select id="existsInLastHour" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM notifications
+            WHERE lap_id = #{lapId}
+              AND type = #{type}
+              AND created_at &gt; CURRENT_TIMESTAMP(3) - INTERVAL 1 HOUR
+              AND deleted_at IS NULL
+        )
+    </select>
+
+    <select id="countFollowers" resultType="_int">
+        SELECT COUNT(*)
+        FROM follows f
+        JOIN users u ON u.id = f.follower_id AND u.deleted_at IS NULL
+        WHERE f.followee_id = #{followeeId}
+          AND f.deleted_at IS NULL
+    </select>
+
+    <!--
+        T0004-03: the lap and the comment are read whatever their state, so a deleted lap or comment can be
+        announced as such; the notification itself and its actor must be live.
+    -->
+    <sql id="select">
+        SELECT n.id, n.type, n.is_read, n.created_at,
+               a.username AS actor_username, a.profile_image_key AS actor_image_key,
+               n.lap_id, l.title AS lap_title, l.user_id AS lap_owner_id, l.visibility AS lap_visibility,
+               (l.id IS NOT NULL AND l.deleted_at IS NOT NULL) AS lap_deleted,
+               n.comment_id, c.content AS comment_content,
+               (c.id IS NOT NULL AND c.deleted_at IS NOT NULL) AS comment_deleted
+        FROM notifications n
+        JOIN users a ON a.id = n.actor_id AND a.deleted_at IS NULL
+        LEFT JOIN laps l ON l.id = n.lap_id
+        LEFT JOIN comments c ON c.id = n.comment_id
+    </sql>
+
+    <select id="findPage" resultMap="notification">
+        <!-- soft-delete: exempt — laps and comments are joined in any state on purpose (T0004-03). -->
+        <include refid="select"/>
+        WHERE n.recipient_id = #{recipientId}
+          AND n.deleted_at IS NULL
+        <if test="beforeId != null">
+          AND n.id &lt; #{beforeId}
+        </if>
+        ORDER BY n.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findForRecipient" resultMap="notification">
+        <!-- soft-delete: exempt — laps and comments are joined in any state on purpose (T0004-03). -->
+        <include refid="select"/>
+        WHERE n.id = #{id}
+          AND n.recipient_id = #{recipientId}
+          AND n.deleted_at IS NULL
+    </select>
+
+    <select id="countUnread" resultType="_int">
+        SELECT COUNT(*)
+        FROM notifications n
+        JOIN users a ON a.id = n.actor_id AND a.deleted_at IS NULL
+        WHERE n.recipient_id = #{recipientId}
+          AND n.is_read = 0
+          AND n.deleted_at IS NULL
+    </select>
+
+    <update id="markAllRead">
+        UPDATE notifications
+        SET is_read = 1
+        WHERE recipient_id = #{recipientId}
+          AND is_read = 0
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>

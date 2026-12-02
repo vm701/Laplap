@@ -11,7 +11,7 @@ import jakarta.servlet.http.Cookie;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -59,7 +59,7 @@ public final class Browser {
 		return perform(post(url).contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
-	public ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+	public ResultActions perform(AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
 		if (sendCsrfHeader && !cookies.containsKey("XSRF-TOKEN")) {
 			// The SPA's first call is GET /api/auth/me, which hands out the token cookie.
 			send(MockMvcRequestBuilders.get("/api/auth/me"));
@@ -67,7 +67,7 @@ public final class Browser {
 		return send(request);
 	}
 
-	private ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
+	private ResultActions send(AbstractMockHttpServletRequestBuilder<?> request) throws Exception {
 		cookies.forEach((name, value) -> request.cookie(new Cookie(name, value)));
 		if (sendCsrfHeader && cookies.containsKey("XSRF-TOKEN")) {
 			request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));

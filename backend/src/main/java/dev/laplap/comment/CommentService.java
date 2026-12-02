@@ -18,6 +18,7 @@ import dev.laplap.common.web.PageResponse;
 import dev.laplap.community.CommunityMapper;
 import dev.laplap.lap.LapRow;
 import dev.laplap.lap.Visibility;
+import dev.laplap.notification.NotificationService;
 
 /**
  * Comments of a published lap (C0002-06, D-12): two levels, roots newest first (10 per page), replies oldest
@@ -38,9 +39,12 @@ public class CommentService {
 
 	private final CommunityMapper community;
 
-	CommentService(CommentMapper comments, CommunityMapper community) {
+	private final NotificationService notifications;
+
+	CommentService(CommentMapper comments, CommunityMapper community, NotificationService notifications) {
 		this.comments = comments;
 		this.community = community;
+		this.notifications = notifications;
 	}
 
 	@Transactional(readOnly = true)
@@ -81,23 +85,28 @@ public class CommentService {
 	@Transactional
 	public CommentView create(long userId, long lapId, CommentWriteRequest body) {
 		String content = content(body.content());
-		requirePublished(community.findForUpdate(lapId));
+		LapRow lap = requirePublished(community.findForUpdate(lapId));
 		Long rootId = null;
+		Long rootAuthorId = null;
 		Long mentionedUserId = null;
 		if (body.parentId() != null) {
 			CommentRow parent = comments.findById(body.parentId()).filter(c -> c.lapId() == lapId)
 					.orElseThrow(CommentService::commentGone);
 			if (parent.parentId() == null) {
 				rootId = parent.id();
+				rootAuthorId = parent.userId();
 			}
 			else {
 				rootId = parent.parentId();
+				rootAuthorId = comments.findById(rootId).map(CommentRow::userId).orElse(null);
 				mentionedUserId = parent.userId() == userId ? null : parent.userId();
 			}
 		}
 		NewComment row = new NewComment(lapId, userId, rootId, mentionedUserId, content);
 		comments.insert(row);
 		comments.addCommentCount(lapId, 1);
+		// T0004-02: LAP_COMMENTED for the owner, COMMENT_REPLIED for the root's author and the mentioned user.
+		notifications.commented(userId, lapId, lap.userId(), row.getId(), rootAuthorId, mentionedUserId);
 		CommentRow saved = comments.findById(row.getId()).orElseThrow(ApiException::notFound);
 		return rootId == null ? rootView(saved, List.of(), userId) : CommentView.reply(saved, userId);
 	}

@@ -23,4 +23,10 @@ public interface UserMapper {
 
 	int updatePasswordHash(@Param("id") long id, @Param("passwordHash") String passwordHash);
 
+	/** Locks the user row: follow / unfollow of one user run one at a time (DB-05). */
+	Optional<Long> lockById(@Param("id") long id);
+
+	/** T-02: the new image key; returns the rows changed. */
+	int updateProfileImageKey(@Param("id") long id, @Param("key") String key);
+
 }

@@ -99,4 +99,35 @@ class LapListTest {
 		me.get("/api/laps?cursor=@@@").andExpect(status().isBadRequest());
 	}
 
+
+	/** T0001-02: newest, oldest, or published first then newest; each pages with its own cursor. */
+	@Test
+	void myLapsSortByLatestOldestOrStatus_T0001_02() throws Exception {
+		Browser me = LapTestSupport.signedIn(mvc);
+		List<Long> ids = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			ids.add(create(me, "Lap " + i, LapTestSupport.items()).get("id").asLong());
+		}
+		setVisibility(me, ids.get(1), "PUBLISHED").andExpect(status().isOk());
+		setVisibility(me, ids.get(3), "PUBLISHED").andExpect(status().isOk());
+
+		assertThat(all(me, "OLDEST")).containsExactlyElementsOf(ids);
+		assertThat(all(me, "LATEST")).containsExactlyElementsOf(ids.reversed());
+		assertThat(all(me, "STATUS")).containsExactly(ids.get(3), ids.get(1), ids.get(4), ids.get(2), ids.get(0));
+		me.get("/api/laps?sort=NEWEST").andExpect(status().isBadRequest());
+	}
+
+	/** Every page of one order, two rows at a time. */
+	private static List<Long> all(Browser me, String sort) throws Exception {
+		List<Long> seen = new ArrayList<>();
+		String cursor = "";
+		do {
+			JsonNode page = read(me.get("/api/laps?size=2&sort=" + sort + "&cursor=" + cursor));
+			page.get("items").forEach(i -> seen.add(i.get("id").asLong()));
+			cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asString();
+		}
+		while (cursor != null);
+		return seen;
+	}
+
 }
