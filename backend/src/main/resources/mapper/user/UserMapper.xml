@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.user.UserMapper">
+
+    <resultMap id="user" type="dev.laplap.user.User">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="username" javaType="string"/>
+            <arg column="password_hash" javaType="string"/>
+            <arg column="security_code_hash" javaType="string"/>
+            <arg column="profile_image_key" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="columns">id, username, password_hash, security_code_hash, profile_image_key</sql>
+
+    <select id="findById" resultMap="user">
+        SELECT <include refid="columns"/>
+        FROM users
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="findByUsername" resultMap="user">
+        SELECT <include refid="columns"/>
+        FROM users
+        WHERE username = #{username}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="existsByUsername" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM users
+            WHERE username = #{username}
+              AND deleted_at IS NULL
+        )
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO users (username, password_hash, security_code_hash)
+        VALUES (#{username}, #{passwordHash}, #{securityCodeHash})
+    </insert>
+
+    <update id="updatePasswordHash">
+        UPDATE users
+        SET password_hash = #{passwordHash}
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>

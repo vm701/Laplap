@@ -19,6 +19,19 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: UTC
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  # SEC-02: sessions live in Redis (Spring Session). "indexed" lets a password reset find and remove
+  # every session of one user (M0004-02).
+  session:
+    timeout: 7d
+    data:
+      redis:
+        namespace: laplap:session
+        repository-type: indexed
   servlet:
     multipart:
       max-file-size: 1MB
@@ -32,6 +45,11 @@ mybatis:
 
 server:
   shutdown: graceful
+  servlet:
+    session:
+      # SEC-02. Name, HttpOnly and SameSite=Lax are set in SessionCookieConfig; Secure is on in prod (HTTPS).
+      cookie:
+        secure: false
   error:
     whitelabel:
       enabled: false

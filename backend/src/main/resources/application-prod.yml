@@ -1,6 +1,12 @@
 # Production profile. All values are injected from the laplap namespace Secret.
 server:
+  # Traefik replaces X-Forwarded-* from clients, so the client IP used by rate limits (SEC-04) and
+  # the HTTPS scheme (HSTS, Secure cookies) can be trusted.
   forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
 
 logging:
   level:

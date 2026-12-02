@@ -18,7 +18,22 @@ public enum ErrorCode {
 	PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "The uploaded file is too large."),
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This content type is not supported."),
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again in a minute."),
-	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again.");
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again."),
+
+	// --- M2 accounts ---
+	/** SEC-03: missing or wrong CSRF token. The client refreshes the token and retries once. */
+	CSRF_INVALID(HttpStatus.FORBIDDEN, "Your session has expired. Please try again."),
+	/** SEC-05: never reveals which of username or password was wrong. */
+	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid username or password."),
+	USERNAME_TAKEN(HttpStatus.CONFLICT, "This username is already taken."),
+	/** M0003-04: the sign-up security code is kept in the session only; it is gone if the session expired. */
+	SECURITY_CODE_EXPIRED(HttpStatus.BAD_REQUEST,
+			"Your security code has expired. Reload the page to get a new one."),
+	/** SEC-05: never reveals whether the username or the security code was wrong. */
+	INVALID_RESET(HttpStatus.BAD_REQUEST, "Invalid username or security code."),
+	/** SEC-04: 5 wrong security codes for one username block password reset (only) for 15 minutes. */
+	RESET_LOCKED(HttpStatus.TOO_MANY_REQUESTS,
+			"Too many failed attempts. Please try again in 15 minutes.");
 
 	private final HttpStatus status;
 	private final String defaultMessage;
