@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.community.CommunityMapper">
+
+    <resultMap id="communityLap" type="dev.laplap.community.CommunityLapRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="title" javaType="string"/>
+            <arg column="published_at" javaType="java.time.Instant"/>
+            <arg column="like_count" javaType="_int"/>
+            <arg column="comment_count" javaType="_int"/>
+            <arg column="download_count" javaType="_int"/>
+            <arg column="username" javaType="string"/>
+            <arg column="profile_image_key" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="source" type="dev.laplap.community.SourceRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="title" javaType="string"/>
+            <arg column="visibility" javaType="dev.laplap.lap.Visibility"/>
+            <arg column="username" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="downloadStats" type="dev.laplap.community.DownloadStats">
+        <constructor>
+            <arg column="records" javaType="_int"/>
+            <arg column="last_downloaded_at" javaType="java.time.Instant"/>
+            <arg column="latest_live_copy_id" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="lapColumns">
+        l.id, l.user_id, l.title, l.visibility, l.published_at, l.content_updated_at, l.like_count, l.comment_count,
+        l.download_count, l.source_lap_id, l.version, l.created_at, l.updated_at
+    </sql>
+
+    <!--
+        M0007: published laps only (M0007-01). Keyset pagination over (counter DESC, published_at DESC, id DESC);
+        the sort is chosen from a fixed list with <choose>, never spliced in (SEC-07).
+    -->
+    <select id="search" parameterType="dev.laplap.community.CommunitySearch" resultMap="communityLap">
+        SELECT l.id, l.title, l.published_at, l.like_count, l.comment_count, l.download_count,
+               u.username, u.profile_image_key
+        FROM laps l
+        JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL
+        WHERE l.visibility = 'PUBLISHED'
+          AND l.deleted_at IS NULL
+        <if test="titleLike != null">
+          AND l.title LIKE CONCAT('%', #{titleLike}, '%') ESCAPE '!'
+        </if>
+        <if test="publisher != null">
+          AND u.username = #{publisher}
+        </if>
+        <if test="from != null">
+          AND l.published_at &gt;= #{from}
+        </if>
+        <if test="to != null">
+          AND l.published_at &lt; #{to}
+        </if>
+        <if test="cursorId != null">
+            <choose>
+                <when test="sort.name() == 'LIKES'">
+          AND (l.like_count &lt; #{cursorCount} OR (l.like_count = #{cursorCount} AND
+               (l.published_at &lt; #{cursorAt} OR (l.published_at = #{cursorAt} AND l.id &lt; #{cursorId}))))
+                </when>
+                <when test="sort.name() == 'COMMENTS'">
+          AND (l.comment_count &lt; #{cursorCount} OR (l.comment_count = #{cursorCount} AND
+               (l.published_at &lt; #{cursorAt} OR (l.published_at = #{cursorAt} AND l.id &lt; #{cursorId}))))
+                </when>
+                <when test="sort.name() == 'DOWNLOADS'">
+          AND (l.download_count &lt; #{cursorCount} OR (l.download_count = #{cursorCount} AND
+               (l.published_at &lt; #{cursorAt} OR (l.published_at = #{cursorAt} AND l.id &lt; #{cursorId}))))
+                </when>
+                <otherwise>
+          AND (l.published_at &lt; #{cursorAt} OR (l.published_at = #{cursorAt} AND l.id &lt; #{cursorId}))
+                </otherwise>
+            </choose>
+        </if>
+        <choose>
+            <when test="sort.name() == 'LIKES'">ORDER BY l.like_count DESC, l.published_at DESC, l.id DESC</when>
+            <when test="sort.name() == 'COMMENTS'">ORDER BY l.comment_count DESC, l.published_at DESC, l.id DESC</when>
+            <when test="sort.name() == 'DOWNLOADS'">ORDER BY l.download_count DESC, l.published_at DESC, l.id DESC</when>
+            <otherwise>ORDER BY l.published_at DESC, l.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit}
+    </select>
+
+    <!-- SEC-10: the owner sees any of their laps; others only published ones. Everything else is 404. -->
+    <select id="findViewable" resultMap="dev.laplap.lap.LapMapper.lap">
+        SELECT <include refid="lapColumns"/>
+        FROM laps l
+        WHERE l.id = #{id}
+          AND (l.user_id = #{viewerId} OR l.visibility = 'PUBLISHED')
+          AND l.deleted_at IS NULL
+    </select>
+
+    <select id="findForUpdate" resultMap="dev.laplap.lap.LapMapper.lap">
+        SELECT <include refid="lapColumns"/>
+        FROM laps l
+        WHERE l.id = #{id}
+          AND l.deleted_at IS NULL
+        FOR UPDATE
+    </select>
+
+    <select id="findSource" resultMap="source">
+        SELECT l.id, l.title, l.visibility, u.username
+        FROM laps l
+        JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL
+        WHERE l.id = #{id}
+          AND l.deleted_at IS NULL
+    </select>
+
+    <!-- lap_likes -->
+
+    <select id="isLiked" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM lap_likes
+            WHERE lap_id = #{lapId}
+              AND user_id = #{userId}
+              AND deleted_at IS NULL
+        )
+    </select>
+
+    <!-- soft-delete: exempt — this statement exists to bring a soft-deleted row back (DB-04). -->
+    <update id="reactivateLike">
+        <!-- soft-delete: exempt -->
+        UPDATE lap_likes
+        SET deleted_at = NULL
+        WHERE lap_id = #{lapId}
+          AND user_id = #{userId}
+          AND deleted_at IS NOT NULL
+    </update>
+
+    <!-- The unique key (lap_id, user_id) makes a second insert a no-op (DB-05); the lap row is locked first. -->
+    <insert id="insertLike">
+        INSERT IGNORE INTO lap_likes (lap_id, user_id)
+        VALUES (#{lapId}, #{userId})
+    </insert>
+
+    <update id="softDeleteLike">
+        UPDATE lap_likes
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND user_id = #{userId}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- lap_downloads: records stay when the copy is deleted (C0002-05), so only the record itself is filtered. -->
+
+    <select id="downloadStats" resultMap="downloadStats">
+        SELECT COUNT(*) AS records,
+               MAX(d.downloaded_at) AS last_downloaded_at,
+               MAX(CASE WHEN c.deleted_at IS NULL THEN c.id END) AS latest_live_copy_id
+        FROM lap_downloads d
+        JOIN laps c ON c.id = d.copied_lap_id
+        WHERE d.source_lap_id = #{lapId}
+          AND d.user_id = #{userId}
+          AND d.deleted_at IS NULL
+    </select>
+
+    <insert id="insertDownload">
+        INSERT INTO lap_downloads (source_lap_id, user_id, copied_lap_id, downloaded_at)
+        VALUES (#{lapId}, #{userId}, #{copiedLapId}, CURRENT_TIMESTAMP(3))
+    </insert>
+
+    <!-- counters: atomic updates that never touch updated_at's meaning for content (C0002-05 uses content_updated_at) -->
+
+    <update id="addLikeCount">
+        UPDATE laps
+        SET like_count = like_count + #{delta}
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="incrementDownloadCount">
+        UPDATE laps
+        SET download_count = download_count + 1
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>

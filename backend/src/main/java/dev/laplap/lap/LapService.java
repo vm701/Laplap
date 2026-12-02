@@ -18,6 +18,7 @@ import dev.laplap.common.error.ErrorCode;
 import dev.laplap.common.error.ErrorResponse.FieldError;
 import dev.laplap.common.web.Cursor;
 import dev.laplap.common.web.PageResponse;
+import dev.laplap.common.web.SqlLike;
 import dev.laplap.lap.LapDtos.LapSummary;
 import dev.laplap.lap.LapDtos.LapView;
 import dev.laplap.lap.LapDtos.LapWriteRequest;
@@ -153,15 +154,10 @@ public class LapService {
 			Visibility visibility, String cursorText, Integer size) {
 		int limit = PageResponse.clampSize(size);
 		Cursor cursor = Cursor.decode(cursorText);
-		String titleLike = title == null || title.isBlank() ? null : escapeLike(title.strip());
+		String titleLike = SqlLike.containsOrNull(title);
 		LapSearch search = new LapSearch(userId, titleLike, from, to, visibility,
 				cursor == null ? null : cursor.at(), cursor == null ? null : cursor.id(), limit + 1);
 		return PageResponse.of(laps.search(search), limit, l -> new Cursor(l.createdAt(), l.id()), LapSummary::of);
-	}
-
-	/** Escapes {@code !}, {@code %} and {@code _} for {@code LIKE ... ESCAPE '!'} (SEC-07: still bound with #{}). */
-	static String escapeLike(String text) {
-		return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
 	}
 
 	private static LapItemRow withLapId(LapItemRow i, long lapId) {

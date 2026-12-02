@@ -27,7 +27,7 @@ public final class LapDtos {
 	public record ItemView(String key, String parentKey, String content, int durationSec, String bgColor,
 			String textColor) {
 
-		static ItemView of(LapItemRow row) {
+		public static ItemView of(LapItemRow row) {
 			return new ItemView(row.itemKey(), row.parentItemKey(), row.content(), row.durationSec(), row.bgColor(),
 					row.textColor());
 		}

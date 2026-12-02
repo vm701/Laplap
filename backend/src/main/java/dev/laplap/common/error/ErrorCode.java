@@ -39,7 +39,13 @@ public enum ErrorCode {
 	/** DB-05: optimistic lock on lap save; the editor offers to reload. */
 	LAP_VERSION_CONFLICT(HttpStatus.CONFLICT, "This lap was changed elsewhere. Reload?"),
 	/** 5.5: at most 100 items per lap, sub-items included. */
-	LAP_TOO_MANY_ITEMS(HttpStatus.BAD_REQUEST, "A lap can have up to 100 items.");
+	LAP_TOO_MANY_ITEMS(HttpStatus.BAD_REQUEST, "A lap can have up to 100 items."),
+
+	// --- M5 community ---
+	/** C0002-02: the owner cannot like or download their own lap. */
+	OWN_LAP(HttpStatus.FORBIDDEN, "You can't do this with your own lap."),
+	/** C0002-05: a live copy exists and the original has not changed since. */
+	ALREADY_DOWNLOADED(HttpStatus.CONFLICT, "You already have the latest version of this lap.");
 
 	private final HttpStatus status;
 	private final String defaultMessage;
