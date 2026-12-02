@@ -9,6 +9,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import HelpPopover from '@/components/editor/HelpPopover.vue'
 import ImportErrors from '@/components/editor/ImportErrors.vue'
 import ItemList from '@/components/editor/ItemList.vue'
+import PlayHistoryModal from '@/components/modals/PlayHistoryModal.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
 import { lapsApi, type Lap } from '@/api/laps'
 import { useDialog } from '@/composables/useDialog'
@@ -374,9 +375,24 @@ async function toggleVisibility() {
   await syncUrl()
 }
 
+/** M0005-06 → P0001. Only for a lap that has been saved. */
 function openHistory() {
-  // P0001 arrives with the Play screen (M4).
-  dialog.toast('Play history arrives together with the Play screen.', { variant: 'info' })
+  if (editor.isNew || editor.lapId === null) return
+  const lapId = editor.lapId
+  const title = editor.title.trim() || 'New Lap'
+  const opened = modals.open(
+    PlayHistoryModal,
+    {
+      lapId,
+      // Deleted elsewhere: close the history; unsaved edits are handled by Save (DEL-04).
+      onLapMissing: () => {
+        modals.close(opened.id)
+        laps.forget(lapId)
+        void dialog.alert('This lap has been deleted.')
+      },
+    },
+    { title: `History of "${title}"`, size: 'md' },
+  )
 }
 
 /** M0005-07 */

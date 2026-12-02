@@ -1,0 +1,325 @@
+<script setup lang="ts">
+/**
+ * The running item (M0006-03): number, content and timer from top to bottom in the item's colors, the
+ * progress `3 / 7`, a bar of the time used, and the controls ✕ · Prev · Play/Pause · Next · ✓
+ * (M0006-07/08/09). The bar is moved straight on the DOM every frame (`setProgress`), so the component only
+ * re-renders when the shown second changes.
+ */
+import { computed, ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import type { PlayItem, PlayView } from '@/lib/playSession'
+import { formatDuration } from '@/utils/time'
+
+const props = defineProps<{ item: PlayItem; view: PlayView }>()
+const emit = defineEmits<{
+  mark: [result: 'DONE' | 'FAILED']
+  prev: []
+  next: []
+  toggle: []
+}>()
+
+const bar = ref<HTMLElement | null>(null)
+
+const colors = computed(() => ({
+  '--stage-bg': props.item.bgColor ?? 'var(--color-surface)',
+  '--stage-text': props.item.textColor ?? 'var(--color-text)',
+}))
+
+const timerText = computed(() => formatDuration(props.view.displaySec))
+
+const timerLabel = computed(() => {
+  if (props.view.countUp) return `${timerText.value} elapsed, no time limit`
+  return `${timerText.value} left`
+})
+
+function setProgress(progress: number | null) {
+  if (bar.value) bar.value.style.transform = `scaleX(${progress ?? 0})`
+}
+
+defineExpose({ setProgress })
+</script>
+
+<template>
+  <div class="stage" :style="colors">
+    <!-- M0006-13: a short flash each time an item moves on by itself (no sound). -->
+    <div v-if="view.autoAdvances > 0" :key="view.autoAdvances" class="flash" aria-hidden="true" />
+
+    <Transition name="item" mode="out-in">
+      <div :key="view.index" class="item">
+        <p class="label">{{ item.label }}.</p>
+        <p class="content" :class="{ empty: !item.content }">{{ item.content || 'Untitled item' }}</p>
+      </div>
+    </Transition>
+
+    <div class="timer-block">
+      <p
+        class="timer"
+        :class="{ warning: view.warning && !view.inGrace, grace: view.inGrace, paused: view.paused }"
+        role="timer"
+        :aria-label="timerLabel"
+      >
+        {{ timerText }}
+      </p>
+      <p class="sub">
+        <template v-if="view.countUp">No time limit · counting up</template>
+        <template v-else>of {{ formatDuration(item.plannedSec) }}</template>
+      </p>
+      <div v-if="!view.countUp" class="track" aria-hidden="true">
+        <div ref="bar" class="bar" :class="{ warning: view.warning }" />
+      </div>
+    </div>
+
+    <div class="controls">
+      <button
+        type="button"
+        class="ctl mark failed"
+        title="Not done (✕)"
+        aria-label="Not done"
+        @mousedown.prevent
+        @click="emit('mark', 'FAILED')"
+      >
+        <AppIcon name="close" :size="26" />
+      </button>
+      <button
+        type="button"
+        class="ctl"
+        title="Previous item (←)"
+        aria-label="Previous item"
+        @mousedown.prevent
+        @click="emit('prev')"
+      >
+        <AppIcon name="prev" :size="20" />
+      </button>
+      <button
+        type="button"
+        class="ctl toggle"
+        :title="view.paused ? 'Resume (Space)' : 'Pause (Space)'"
+        :aria-label="view.paused ? 'Resume' : 'Pause'"
+        @mousedown.prevent
+        @click="emit('toggle')"
+      >
+        <AppIcon :name="view.paused ? 'play' : 'pause'" :size="26" />
+      </button>
+      <button
+        type="button"
+        class="ctl"
+        title="Next item (→)"
+        aria-label="Next item"
+        @mousedown.prevent
+        @click="emit('next')"
+      >
+        <AppIcon name="next" :size="20" />
+      </button>
+      <button
+        type="button"
+        class="ctl mark done"
+        title="Done (✓)"
+        aria-label="Done"
+        @mousedown.prevent
+        @click="emit('mark', 'DONE')"
+      >
+        <AppIcon name="check" :size="26" />
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: var(--space-8);
+  height: 100%;
+  padding: var(--space-8) var(--space-6) var(--space-10);
+  overflow: hidden;
+  background: var(--stage-bg);
+  color: var(--stage-text);
+  transition:
+    background-color var(--duration-slow) var(--ease-standard),
+    color var(--duration-slow) var(--ease-standard);
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--color-primary);
+  opacity: 0;
+  animation: flash 600ms var(--ease-standard);
+}
+@keyframes flash {
+  0% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 0;
+  text-align: center;
+}
+.label {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.content {
+  max-width: 40ch;
+  max-height: 100%;
+  overflow-y: auto;
+  font-size: clamp(1.5rem, 4vw, 2.75rem);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.content.empty {
+  opacity: 0.5;
+}
+.item-enter-active,
+.item-leave-active {
+  transition:
+    opacity var(--duration-normal) var(--ease-standard),
+    transform var(--duration-normal) var(--ease-standard);
+}
+.item-enter-from {
+  opacity: 0;
+  transform: translateY(24px);
+}
+.item-leave-to {
+  opacity: 0;
+  transform: translateY(-24px);
+}
+.timer-block {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.timer {
+  font-family: var(--font-mono);
+  font-size: clamp(3.5rem, 13vw, 8rem);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  transition:
+    color var(--duration-normal) var(--ease-standard),
+    opacity var(--duration-normal) var(--ease-standard);
+}
+.timer.warning {
+  color: var(--color-warning);
+}
+.timer.grace {
+  color: var(--color-danger);
+  animation: pulse 500ms var(--ease-standard) infinite alternate;
+}
+.timer.paused {
+  opacity: 0.45;
+}
+@keyframes pulse {
+  to {
+    transform: scale(1.04);
+  }
+}
+.sub {
+  font-size: var(--font-size-sm);
+  opacity: 0.6;
+}
+.track {
+  width: min(560px, 100%);
+  height: 6px;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+.bar.warning {
+  background: var(--color-warning);
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ctl {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-emphasized),
+    background-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+.ctl:hover {
+  box-shadow: var(--shadow-md);
+}
+.ctl:active {
+  transform: scale(0.92);
+}
+.ctl:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.toggle {
+  width: 72px;
+  height: 72px;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  box-shadow: var(--shadow-md);
+}
+.toggle:hover {
+  background: var(--color-primary-hover);
+}
+.mark {
+  width: 64px;
+  height: 64px;
+  border: none;
+  color: var(--color-text-inverse);
+}
+.mark.done {
+  background: var(--color-success);
+}
+.mark.failed {
+  background: var(--color-danger);
+}
+@media (max-width: 480px) {
+  .controls {
+    gap: var(--space-2);
+  }
+  .ctl {
+    width: 44px;
+    height: 44px;
+  }
+  .mark {
+    width: 56px;
+    height: 56px;
+  }
+  .toggle {
+    width: 60px;
+    height: 60px;
+  }
+}
+</style>
