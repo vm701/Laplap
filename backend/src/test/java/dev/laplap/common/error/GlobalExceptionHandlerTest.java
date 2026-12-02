@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
@@ -23,6 +24,8 @@ import jakarta.validation.constraints.Size;
 
 /** Every error leaves the API as {@code {"code", "message"}} (11장). */
 @WebMvcTest(GlobalExceptionHandlerTest.TestController.class)
+// MVC slice only: security filters are covered by dev.laplap.common.security.SecurityRulesTest.
+@AutoConfigureMockMvc(addFilters = false)
 @Import({ GlobalExceptionHandler.class, GlobalExceptionHandlerTest.TestController.class })
 class GlobalExceptionHandlerTest {
 

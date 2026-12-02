@@ -27,7 +27,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ApiException.class)
 	ResponseEntity<ErrorResponse> handleApi(ApiException ex) {
 		ErrorCode code = ex.errorCode();
-		return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, ex.getMessage()));
+		ResponseEntity.BodyBuilder response = ResponseEntity.status(code.status());
+		if (ex.retryAfterSeconds() != null) {
+			response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+		}
+		return response.body(ErrorResponse.of(code, ex.getMessage()));
 	}
 
 	/** DB-05: unique constraint violations become 409 CONFLICT. */

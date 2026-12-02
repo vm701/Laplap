@@ -10,7 +10,7 @@ Set a time limit for each item, run through them, and check whether you actually
 
 | Area | Tech |
 | --- | --- |
-| Backend | Spring Boot 4.1, MyBatis, Flyway, Java 25 (Temurin) |
+| Backend | Spring Boot 4.1, Spring Security, Spring Session (Redis), MyBatis, Flyway, Java 25 (Temurin) |
 | Frontend | Vue 3.5 (`<script setup>`, TypeScript), Pinia 3, Vue Router, Vite 8 |
 | Data | MySQL, Redis |
 | Files | Local folder (`temp_file/`) in development, Oracle Object Storage in production |
