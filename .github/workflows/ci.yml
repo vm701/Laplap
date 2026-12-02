@@ -1,16 +1,14 @@
-# CI (INF-06): tests and secret scanning on pull requests and branch pushes.
+# CI (INF-06): tests and secret scanning on pull requests (and manual runs).
 # The job names `secrets`, `backend` and `frontend` are the required status checks of `main`.
 # Do not rename them without updating the branch protection rule.
 name: ci
 
 on:
   pull_request:
-  push:
-    branches-ignore:
-      - main
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -33,7 +31,7 @@ jobs:
       - id: diff
         name: Detect changed areas
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           # Docs-only changes skip the heavy steps (INF-13) but the jobs still report success,
           # so required checks never stay pending.

@@ -26,7 +26,7 @@ Set a time limit for each item, run through them, and check whether you actually
 # 1. Environment (never commit .env)
 cp .env.example .env
 #    Fill in DB_URL, DB_USERNAME, DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD, ...
-#    If port 3306 is taken on your machine, set MYSQL_PORT (e.g. 3307) and use it in DB_URL.
+#    Accounts and passwords go only in .env. Ports 3306 (MySQL) and 6379 (Redis) must be free.
 
 # 2. Secret-scanning git hook (once per clone)
 git config core.hooksPath .githooks
@@ -40,6 +40,12 @@ cd backend && ./gradlew bootRun
 # 5. Frontend — http://localhost:5173 (proxies /api to the backend)
 cd frontend && npm install && npm run dev
 ```
+
+MySQL and Redis data live in the named Docker volumes `laplap-mysql-data` and `laplap-redis-data`,
+so it survives `docker compose down` and restarts.
+
+> **Warning:** `docker compose down -v` deletes these volumes — **all local DB and Redis data is lost.**
+> Use plain `docker compose down` (or `docker compose stop`) to keep the data.
 
 Uploaded files are stored in `./temp_file` (git-ignored, created on startup). Override with `LOCAL_STORAGE_DIR`.
 
