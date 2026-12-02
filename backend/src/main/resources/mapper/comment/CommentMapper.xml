@@ -80,6 +80,15 @@
           AND c.deleted_at IS NULL
     </select>
 
+    <!-- soft-delete: exempt — reads only the lap of a comment that may be gone, to tell a deleted lap (404
+         NOT_FOUND) from a deleted comment (404 COMMENT_NOT_FOUND, DEL-03). Nothing else is returned. -->
+    <select id="findLapIdAnyState" resultType="java.lang.Long">
+        <!-- soft-delete: exempt -->
+        SELECT c.lap_id
+        FROM comments c
+        WHERE c.id = #{id}
+    </select>
+
     <insert id="insert" parameterType="dev.laplap.comment.NewComment" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
         INSERT INTO comments (lap_id, user_id, parent_id, mentioned_user_id, content)
         VALUES (#{lapId}, #{userId}, #{parentId}, #{mentionedUserId}, #{content})

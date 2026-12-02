@@ -122,6 +122,35 @@ class DownloadTest {
 		assertThat(downloadCount(id)).isEqualTo(1);
 	}
 
+	/**
+	 * C0002-05 (DECISIONS M6): "changed" is measured against the newest copy that still exists. Copy A of v1,
+	 * copy B of v2, B deleted: only the outdated A is left, so the button offers the update again.
+	 */
+	@Test
+	void deletingTheNewestCopyComparesWithTheNewestLiveCopy_C0002_05() throws Exception {
+		Browser alice = signedIn(mvc);
+		String a = key();
+		long id = published(alice, "Tasks", items(item(a, null, "One", 60)));
+		Browser bob = signedIn(mvc);
+		long copyA = read(download(bob, id)).get("copiedLapId").asLong();
+
+		int version = read(alice.get("/api/laps/{id}", id)).get("version").asInt();
+		Thread.sleep(5);
+		save(alice, id, "Tasks v2", version, items(item(a, null, "One v2", 60))).andExpect(status().isOk());
+		Thread.sleep(5);
+		long copyB = read(download(bob, id).andExpect(status().isCreated())).get("copiedLapId").asLong();
+		assertThat(state(bob, id)).isEqualTo("DOWNLOADED");
+
+		remove(bob, copyB).andExpect(status().isNoContent());
+		JsonNode d = read(detail(bob, id)).get("download");
+		assertThat(d.get("state").asString()).isEqualTo("DOWNLOAD_AGAIN");
+		assertThat(d.get("copyLapId").asLong()).isEqualTo(copyA);
+
+		download(bob, id).andExpect(status().isCreated()).andExpect(jsonPath("$.downloadCount").value(1));
+		assertThat(state(bob, id)).isEqualTo("DOWNLOADED");
+		assertThat(downloadCount(id)).isEqualTo(1);
+	}
+
 	@Test
 	void deletingCopiesAllowsDownloadingAgainWithoutCounting_C0002_05_DEL05() throws Exception {
 		Browser alice = signedIn(mvc);

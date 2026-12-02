@@ -163,15 +163,18 @@ onMounted(() => void list.reset())
             <div class="row-body">
               <span class="title">{{ lap.title }}</span>
               <span class="meta">
-                <button
-                  type="button"
-                  class="author"
-                  :title="`Open @${lap.author.username}'s profile`"
-                  @click.stop="openProfile(lap.author.username)"
-                >
-                  <UserAvatar :username="lap.author.username" :image-url="lap.author.profileImageUrl" :size="20" />
-                  {{ lap.author.username }}
-                </button>
+                <span class="byline">
+                  <span>by</span>
+                  <button
+                    type="button"
+                    class="author"
+                    :title="`Open @${lap.author.username}'s profile`"
+                    @click.stop="openProfile(lap.author.username)"
+                  >
+                    <UserAvatar :username="lap.author.username" :image-url="lap.author.profileImageUrl" :size="20" />
+                    {{ lap.author.username }}
+                  </button>
+                </span>
                 <time :datetime="lap.publishedAt">{{ formatDateTime(lap.publishedAt) }}</time>
               </span>
             </div>
@@ -361,6 +364,11 @@ h1 {
   gap: var(--space-3);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+}
+.byline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .author {
   position: relative;

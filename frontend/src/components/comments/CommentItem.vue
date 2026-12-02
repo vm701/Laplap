@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * One comment or reply (C0002-06): avatar, username (opens the profile unless it is me), time, an @mention
- * in front of replies to replies, `(edited)` with the edit time, and Reply / Edit / Delete.
+ * in front of replies to replies, "edited" with the edit time shown inline, and Reply / Edit / Delete.
  */
 import { nextTick, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -84,8 +84,8 @@ function onKeydown(event: KeyboardEvent) {
         </button>
         <span v-else class="name">{{ comment.author.username }} <span class="you">(you)</span></span>
         <time :datetime="comment.createdAt">{{ formatDateTime(comment.createdAt) }}</time>
-        <span v-if="comment.editedAt" class="edited" :title="`Edited ${formatDateTime(comment.editedAt)}`">
-          (edited)
+        <span v-if="comment.editedAt" class="edited">
+          · edited <time :datetime="comment.editedAt">{{ formatDateTime(comment.editedAt) }}</time>
         </span>
       </header>
 

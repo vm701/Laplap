@@ -24,6 +24,9 @@ public interface CommentMapper {
 
 	Optional<CommentRow> findById(@Param("id") long id);
 
+	/** The lap of a comment, deleted or not: only to pick the right 404 (DEL-03). */
+	Optional<Long> findLapIdAnyState(@Param("id") long id);
+
 	void insert(NewComment comment);
 
 	int updateContent(@Param("id") long id, @Param("content") String content);

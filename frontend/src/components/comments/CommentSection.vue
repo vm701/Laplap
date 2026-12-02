@@ -24,6 +24,7 @@ import { charCount } from '@/lib/itemTree'
 import { ApiError } from '@/utils/api'
 
 const MAX = 1000
+const COMMENT_GONE = 'This comment has been deleted.'
 
 const props = defineProps<{ lapId: number }>()
 const emit = defineEmits<{
@@ -61,8 +62,30 @@ function setRoots(roots: Comment[]) {
   triggerRef(list.items)
 }
 
-/** Any 404 means the lap (or this comment) is gone; a hidden lap is handled by the modal. */
-function failed(e: unknown, fallback: string): boolean {
+/** True when the server says this comment is gone (or not mine) while its lap is still there (DEL-03). */
+function isCommentGone(e: unknown): boolean {
+  return e instanceof ApiError && e.code === 'COMMENT_NOT_FOUND'
+}
+
+/** Takes a comment that turned out to be gone off the list, with its replies. */
+function dropComment(comment: Comment) {
+  const { roots, removed } = removeComment(list.items.value, comment.id)
+  setRoots(roots)
+  if (replyTo.value && (replyTo.value.id === comment.id || replyTo.value.parentId === comment.id)) replyTo.value = null
+  if (editingId.value === comment.id) editingId.value = null
+  if (removed) emit('countChange', -removed)
+}
+
+/**
+ * DEL-03: `COMMENT_NOT_FOUND` means only this comment is gone (the lap is fine), so it leaves the list and the
+ * user is told; any other 404 means the lap itself is gone or hidden, which the modal handles.
+ */
+function failed(e: unknown, fallback: string, target: Comment | null = null, goneMessage = COMMENT_GONE): boolean {
+  if (isCommentGone(e)) {
+    if (target) dropComment(target)
+    dialog.toast(goneMessage, { variant: 'info' })
+    return true
+  }
   if (e instanceof ApiError && e.status === 404) {
     emit('lapMissing')
     return true
@@ -90,7 +113,9 @@ async function post() {
     draft.value = ''
     replyTo.value = null
   } catch (e) {
-    failed(e, 'Could not post your comment.')
+    // The draft stays, so a reply to a deleted comment can still be posted as a comment.
+    const target = replyTo.value
+    failed(e, 'Could not post your comment.', target, "The comment you're replying to has been deleted.")
   } finally {
     posting.value = false
   }
@@ -113,7 +138,7 @@ async function save(comment: Comment, content: string) {
     setRoots(replaceComment(list.items.value, edited))
     editingId.value = null
   } catch (e) {
-    failed(e, 'Could not save your comment.')
+    failed(e, 'Could not save your comment.', comment)
   } finally {
     busyId.value = null
   }
@@ -132,18 +157,15 @@ async function remove(comment: Comment) {
   try {
     await commentsApi.remove(comment.id)
   } catch (e) {
-    // Already gone counts as deleted; anything else keeps the comment.
-    if (!(e instanceof ApiError && e.status === 404)) {
+    // A comment that is already gone counts as deleted; a gone lap (or any other error) is reported.
+    if (!isCommentGone(e)) {
       failed(e, 'Could not delete your comment.')
       busyId.value = null
       return
     }
   }
   busyId.value = null
-  const { roots, removed } = removeComment(list.items.value, comment.id)
-  setRoots(roots)
-  if (replyTo.value && (replyTo.value.id === comment.id || replyTo.value.parentId === comment.id)) replyTo.value = null
-  if (removed) emit('countChange', -removed)
+  dropComment(comment)
   dialog.toast('Comment deleted.', { variant: 'success' })
 }
 
@@ -154,7 +176,7 @@ async function moreReplies(root: Comment) {
     const page = await commentsApi.replies(root.id, root.repliesCursor)
     setRoots(addLoadedReplies(list.items.value, root.id, page.items, page.nextCursor))
   } catch (e) {
-    failed(e, 'Could not load the replies.')
+    failed(e, 'Could not load the replies.', root)
   } finally {
     loadingReplies.value = null
   }

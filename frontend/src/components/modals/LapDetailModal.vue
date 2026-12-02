@@ -222,9 +222,21 @@ onMounted(load)
             </span>
           </div>
           <div class="actions">
-            <button v-if="lap.mine" type="button" class="btn btn-primary" @click="goToLap(lap.id)">
-              <AppIcon name="edit" :size="16" /> Edit
-            </button>
+            <template v-if="lap.mine">
+              <!-- C0002-02: shown but disabled on my own published lap (the server refuses it too) -->
+              <button
+                v-if="published"
+                type="button"
+                class="btn btn-secondary"
+                disabled
+                title="You can't download your own lap"
+              >
+                <AppIcon name="download" :size="16" /> Download
+              </button>
+              <button type="button" class="btn btn-primary" @click="goToLap(lap.id)">
+                <AppIcon name="edit" :size="16" /> Edit
+              </button>
+            </template>
             <template v-else-if="download">
               <button
                 v-if="lap.download?.state === 'DOWNLOADED' && lap.download.copyLapId"
