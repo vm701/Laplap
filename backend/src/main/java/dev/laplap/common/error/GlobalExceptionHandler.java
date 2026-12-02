@@ -31,7 +31,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		if (ex.retryAfterSeconds() != null) {
 			response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
 		}
-		return response.body(ErrorResponse.of(code, ex.getMessage()));
+		return response.body(new ErrorResponse(code.name(), ex.getMessage(), ex.fieldErrors()));
 	}
 
 	/** DB-05: unique constraint violations become 409 CONFLICT. */

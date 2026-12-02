@@ -33,7 +33,13 @@ public enum ErrorCode {
 	INVALID_RESET(HttpStatus.BAD_REQUEST, "Invalid username or security code."),
 	/** SEC-04: 5 wrong security codes for one username block password reset (only) for 15 minutes. */
 	RESET_LOCKED(HttpStatus.TOO_MANY_REQUESTS,
-			"Too many failed attempts. Please try again in 15 minutes.");
+			"Too many failed attempts. Please try again in 15 minutes."),
+
+	// --- M3 lap editor ---
+	/** DB-05: optimistic lock on lap save; the editor offers to reload. */
+	LAP_VERSION_CONFLICT(HttpStatus.CONFLICT, "This lap was changed elsewhere. Reload?"),
+	/** 5.5: at most 100 items per lap, sub-items included. */
+	LAP_TOO_MANY_ITEMS(HttpStatus.BAD_REQUEST, "A lap can have up to 100 items.");
 
 	private final HttpStatus status;
 	private final String defaultMessage;
