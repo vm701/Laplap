@@ -1,0 +1,4 @@
+# Local development profile. Values come from the repository-root .env (never committed).
+spring:
+  config:
+    import: optional:file:./.env[.properties]

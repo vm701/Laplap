@@ -1,0 +1,55 @@
+package dev.laplap.common.error;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Machine-readable error codes returned in the common error body {@code {"code", "message"}} (11장).
+ * Messages are English because all UI copy is English (COM-04).
+ */
+public enum ErrorCode {
+
+	BAD_REQUEST(HttpStatus.BAD_REQUEST, "The request is invalid."),
+	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "Some fields are invalid."),
+	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Please sign in."),
+	FORBIDDEN(HttpStatus.FORBIDDEN, "You don't have permission to do this."),
+	NOT_FOUND(HttpStatus.NOT_FOUND, "The resource was not found."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not allowed."),
+	CONFLICT(HttpStatus.CONFLICT, "The request conflicts with the current state."),
+	PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "The uploaded file is too large."),
+	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This content type is not supported."),
+	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again in a minute."),
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again.");
+
+	private final HttpStatus status;
+	private final String defaultMessage;
+
+	ErrorCode(HttpStatus status, String defaultMessage) {
+		this.status = status;
+		this.defaultMessage = defaultMessage;
+	}
+
+	public HttpStatus status() {
+		return status;
+	}
+
+	public String defaultMessage() {
+		return defaultMessage;
+	}
+
+	/** Best matching code for a raw HTTP status, used for framework-raised exceptions. */
+	public static ErrorCode fromStatus(int status) {
+		return switch (status) {
+			case 400 -> BAD_REQUEST;
+			case 401 -> UNAUTHORIZED;
+			case 403 -> FORBIDDEN;
+			case 404 -> NOT_FOUND;
+			case 405 -> METHOD_NOT_ALLOWED;
+			case 409 -> CONFLICT;
+			case 413 -> PAYLOAD_TOO_LARGE;
+			case 415 -> UNSUPPORTED_MEDIA_TYPE;
+			case 429 -> TOO_MANY_REQUESTS;
+			default -> status >= 500 ? INTERNAL_ERROR : BAD_REQUEST;
+		};
+	}
+
+}

@@ -1,0 +1,7 @@
+# Production profile. All values are injected from the laplap namespace Secret.
+server:
+  forward-headers-strategy: framework
+
+logging:
+  level:
+    root: INFO
