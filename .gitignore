@@ -1,0 +1,40 @@
+# --- Secrets & local environment (REQUIREMENTS 4장, INF-02) ---
+docs/LOCAL.md
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.jks
+
+# --- Local file storage (INF-08) ---
+temp_file/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# --- Claude Code local files ---
+.claude/settings.local.json
+.claude/hooks/
+.claude/*.csv
+.claude/*.json
+
+# --- Backend build ---
+backend/build/
+backend/.gradle/
+backend/bin/
+backend/out/
+.gradle/
+build/
+
+# --- Frontend build ---
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.local
+*.log
