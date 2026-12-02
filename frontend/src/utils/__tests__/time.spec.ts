@@ -89,3 +89,19 @@ describe('durations (5.5, TZ-05)', () => {
     },
   )
 })
+
+describe('parseDurationInput (M0005-13)', () => {
+  it('accepts HH:MM:SS and shorter forms', async () => {
+    const { parseDurationInput } = await import('../time')
+    expect(parseDurationInput('01:02:03')).toBe(3723)
+    expect(parseDurationInput('1:30')).toBe(90)
+    expect(parseDurationInput('45')).toBe(45)
+    expect(parseDurationInput(' 99:59:59 ')).toBe(359999)
+    expect(parseDurationInput('00:00:00')).toBe(0)
+  })
+  it('rejects values out of range or malformed', async () => {
+    const { parseDurationInput } = await import('../time')
+    for (const bad of ['', '1:60', '75:00', '100:00:00', 'abc', '1::2', '-1', '1:2:3:4', '90'])
+      expect(parseDurationInput(bad), bad).toBeNull()
+  })
+})
