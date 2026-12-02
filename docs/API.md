@@ -54,6 +54,8 @@ Feature-specific codes:
 | 429 | `RESET_LOCKED` | 5 wrong security codes for this username: reset blocked for 15 minutes |
 | 409 | `LAP_VERSION_CONFLICT` | Lap save with a stale `version` (changed elsewhere, DB-05) |
 | 400 | `LAP_TOO_MANY_ITEMS` | More than 100 items in one lap (5.5) |
+| 403 | `OWN_LAP` | Like or download of your own lap (C0002-02) |
+| 409 | `ALREADY_DOWNLOADED` | Download while a live copy of the current content exists (C0002-05) |
 
 The frontend client (`frontend/src/utils/api.ts`) turns these into `ApiError { status, code, message, fieldErrors }`;
 network failures become `status: 0, code: "NETWORK_ERROR"`.
@@ -160,6 +162,79 @@ Rules:
 - `endedAt` is the server time of the POST; a `startedAt` in the future is clamped to it.
 - `PATCH` changes results only; times never change (M0006-11).
 - `DELETE` soft-deletes the play and its items (DB-02).
+
+## Community (M0007, C0001, C0002)
+
+Every endpoint needs a session. A lap the caller may not see (someone else's private lap) and a deleted lap are
+`404 NOT_FOUND`, exactly like a lap that never existed (SEC-10, DEL-01).
+
+```jsonc
+// UserRef
+{ "username": "alice", "profileImageUrl": "/api/files/profile-images/….webp" }   // null without an image
+
+// CommunityLap (list row, M0007-05)
+{ "id": 7, "title": "Interview prep", "publishedAt": "…", "author": UserRef,
+  "likeCount": 3, "commentCount": 5, "downloadCount": 1 }
+
+// LapDetail (C0001 / C0002)
+{ "id": 7, "title": "…", "visibility": "PUBLISHED", "publishedAt": "…", "createdAt": "…", "contentUpdatedAt": "…",
+  "author": UserRef, "mine": false, "likeCount": 3, "commentCount": 5, "downloadCount": 1,
+  "liked": true,                                                      // always false for my own lap
+  "download": { "state": "DOWNLOAD" | "DOWNLOAD_AGAIN" | "DOWNLOADED", "copyLapId": 31 },  // null for my own lap
+  "source": { "available": true, "lapId": 3, "title": "11/29 tasks", "username": "alice" }, // null unless a copy
+  "items": [{ "key": "…", "parentKey": null, "content": "…", "durationSec": 60, "bgColor": null, "textColor": null }] }
+```
+
+| Method & path | Body / query | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /api/community/laps` | `title`, `publisher`, `from`, `to`, `sort=LATEST\|LIKES\|COMMENTS\|DOWNLOADS`, `cursor`, `size` | `200 { items: [CommunityLap], nextCursor }` | 400 |
+| `GET /api/laps/{id}/detail` | — | `200 LapDetail` | 404 |
+| `PUT /api/laps/{id}/like` | — | `200 { liked: true, likeCount }` | 403 `OWN_LAP`, 404 |
+| `DELETE /api/laps/{id}/like` | — | `200 { liked: false, likeCount }` | 403 `OWN_LAP`, 404 |
+| `POST /api/laps/{id}/download` | — | `201 { copiedLapId, downloadCount, downloadState }` | 403 `OWN_LAP`, 404, 409 `ALREADY_DOWNLOADED` |
+
+Rules:
+- List: `PUBLISHED` laps only (M0007-01). `title` is a case-insensitive substring; `publisher` is an exact
+  username (a leading `@` is ignored); `from`/`to` are a half-open UTC range of `publishedAt` (TZ-04). Order is
+  the counter (when sorted by one), then `publishedAt`, then `id`, all descending (M0007-03). Default size 20.
+- Detail: the owner sees any of their laps; others see published laps only.
+- `source` points at the lap right above (C0002-07). When it was deleted or is private: `{ "available": false }`
+  with the other fields `null`.
+- Like: idempotent; the counter moves only when the like really changed. A like is one row per user and lap
+  that is reactivated, never duplicated (DB-04).
+- Download (C0002-05): copies title, items and colors into a new `PRIVATE` lap of the caller with
+  `sourceLapId` set and new item keys. `downloadCount` grows only on the caller's first download of that lap.
+  `state` is `DOWNLOAD` when no live copy exists, `DOWNLOAD_AGAIN` when the title or items changed after the last
+  download, otherwise `DOWNLOADED` (and `POST` answers 409). Download records stay when a copy is deleted.
+
+## Comments (C0002-06)
+
+Only on published laps (anything else is `404`). Two levels: a reply to a reply is stored under the same root
+and mentions the author of the reply it answers.
+
+```jsonc
+// Comment
+{ "id": 9, "parentId": null, "author": UserRef, "mentionedUsername": null, "content": "Great lap",
+  "createdAt": "…", "editedAt": null, "mine": false,
+  "replyCount": 5, "replies": [Comment, Comment, Comment], "repliesCursor": "…" }  // the last three: roots only
+```
+
+| Method & path | Body / query | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /api/laps/{id}/comments?cursor=&size=` | — | `200 { items: [Comment], nextCursor }` roots newest first, 10 by default | 400, 404 |
+| `GET /api/comments/{id}/replies?cursor=&size=` | `cursor` = the root's `repliesCursor` | `200 { items: [Comment], nextCursor }` oldest first | 400, 404 |
+| `POST /api/laps/{id}/comments` | `{ "content": "…", "parentId": 9 }` (`parentId` optional) | `201 Comment` | 400 `VALIDATION_FAILED`, 404 |
+| `PATCH /api/comments/{id}` | `{ "content": "…" }` | `200 Comment` (without replies) | 400, 404 |
+| `DELETE /api/comments/{id}` | — | `204` | 404 |
+
+Rules:
+- `content` is trimmed and must be 1–1000 characters (code points, 5.5).
+- Each root carries its first 3 replies (oldest first), `replyCount` and, when more exist, `repliesCursor`.
+- `mentionedUsername` is not part of `content`; the client shows it as `@username` in front. No mention when
+  people answer themselves.
+- Only the author may edit or delete (someone else's comment is `404`). Editing sets `editedAt`. Deleting a
+  root also deletes its replies (DB-02).
+- `commentCount` on the lap counts roots and replies.
 
 ## Meta
 

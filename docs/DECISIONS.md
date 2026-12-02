@@ -95,3 +95,22 @@ Format: `date · milestone · decision — reason`.
 - 2026-12-02 · M4 · The timer turns to the warning color in the last 5 seconds and pulses red during the grace second; auto-advance flashes the screen and slides the next item in (M0006-13, no sound). The whole stage takes the item's background and text colors.
 - 2026-12-02 · M4 · Screen Wake Lock keeps the display on during a play where the browser supports it (ignored otherwise).
 - 2026-12-02 · M4 · History opened over the editor: if the lap was deleted elsewhere the modal closes with "This lap has been deleted."; the editor stays so unsaved edits still go through DEL-04 on Save.
+
+## M5 — Community
+
+- 2026-12-02 · M5 · No new migration: the M1 schema already had the counters, `source_lap_id`, `lap_likes`, `lap_downloads`, `comments` and the community sort indexes.
+- 2026-12-02 · M5 · Detail modals use their own `GET /api/laps/{id}/detail` (owner or published) — the editor's `GET /api/laps/{id}` stays owner-only, so someone else's published lap can never be opened in the editor.
+- 2026-12-02 · M5 · Community `sort` is `LATEST|LIKES|COMMENTS|DOWNLOADS`, chosen with `<choose>` (no `${}`); counter sorts page with a `RankCursor` (count, published_at, id), ties fall back to newest published (M0007-03).
+- 2026-12-02 · M5 · `publisher` is an exact username match (case-insensitive by collation, leading `@` ignored); the published range filters `published_at` (latest publish).
+- 2026-12-02 · M5 · Every reaction (like, download, comment write) locks the lap row first with `FOR UPDATE`, then touches relation rows and counters — one lock order shared with the delete cascade, so no deadlocks and exact counters (DB-05).
+- 2026-12-02 · M5 · Like = reactivate (`UPDATE … deleted_at = NULL`) or `INSERT IGNORE` on the unique key; the counter moves only when a row really changed, so repeated PUT/DELETE are idempotent.
+- 2026-12-02 · M5 · Like/download of your own lap is `403 OWN_LAP`; of a private or deleted lap `404`. Downloading in the `Downloaded` state is `409 ALREADY_DOWNLOADED` (the server enforces the disabled button).
+- 2026-12-02 · M5 · "Original changed" = `content_updated_at` later than the user's latest `downloaded_at`; reactions and visibility changes never count as a change. A copy gets new item keys.
+- 2026-12-02 · M5 · Comments exist only on published laps (C0001 has none); listing, posting, editing and deleting on a private or deleted lap is `404`. They come back when the lap is published again (D-11).
+- 2026-12-02 · M5 · A mention is stored as `mentioned_user_id` and sent as `mentionedUsername`, not written into `content`; the client prints `@username` in front. Answering yourself adds no mention.
+- 2026-12-02 · M5 · Comment content is trimmed, then 1–1000 code points. `comment_count` counts roots and replies; deleting a root subtracts it and its replies.
+- 2026-12-02 · M5 · Roots are ordered by `id` (creation order) and come 10 per page with their first 3 replies and a `repliesCursor`; "View N more replies" loads the rest (up to 50 per request).
+- 2026-12-02 · M5 · One modal (`LapDetailModal`) renders C0001 (my private lap: items + Edit) and C0002 (published: stats, like, download, comments side by side; tabs below 760 px). It is opened with `useLapDetail().openLap()` so a detail can stack another (the original of a copy).
+- 2026-12-02 · M5 · Community filters apply on Search / Enter (M0007-02); the sort applies at once. Rows update their counters from the open detail modal; a lap gone meanwhile triggers DEL-03 and reloads the list.
+- 2026-12-02 · M5 · After a download the toast "Saved to your laps" has an Open action, and the button shows "Open my copy" next to `Downloaded`; the sidebar reloads because the copy is a new lap of today.
+- 2026-12-02 · M5 · Until M6, usernames (C0003) show a "Profiles are coming soon" toast; C0001 is reachable from M6's My laps tab (T0001); notifications for comments, replies and likes are added in M6.
