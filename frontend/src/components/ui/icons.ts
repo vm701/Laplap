@@ -23,6 +23,12 @@ export const ICON_PATHS = {
   download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
   palette: 'M12 22a10 10 0 1 1 10-10c0 3-2 4-4 4h-2a2 2 0 0 0-1 3.7A2 2 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',
   indent: 'M3 6h18M11 12h10M11 18h10M3 10l4 3-4 3',
+  pause: 'M8 5v14M16 5v14',
+  prev: 'M18 5v14L8 12zM6 5v14',
+  next: 'M6 5v14l10-7zM18 5v14',
+  back: 'M19 12H5M11 18l-6-6 6-6',
+  timer: 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+  chevron: 'M6 9l6 6 6-6',
 } as const
 
 export type IconName = keyof typeof ICON_PATHS

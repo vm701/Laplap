@@ -65,8 +65,8 @@ const routes: RouteRecordRaw[] = [
     path: '/app/laps/:lapId(\\d+)/play',
     name: 'lap-play',
     meta: { requiresAuth: true },
-    component: () => import('@/views/PlaceholderView.vue'),
-    props: { title: 'Play', milestone: 'M4' },
+    // M0006-01: covers the whole app, outside the sidebar layout.
+    component: () => import('@/views/app/PlayView.vue'),
   },
   {
     path: '/:pathMatch(.*)*',

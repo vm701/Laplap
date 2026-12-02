@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.play.PlayMapper">
+
+    <resultMap id="play" type="dev.laplap.play.PlayRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="lap_id" javaType="_long"/>
+            <arg column="user_id" javaType="_long"/>
+            <arg column="status" javaType="dev.laplap.play.PlayStatus"/>
+            <arg column="started_at" javaType="java.time.Instant"/>
+            <arg column="ended_at" javaType="java.time.Instant"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="item" type="dev.laplap.play.PlayItemRow">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="history_id" javaType="_long"/>
+            <arg column="label" javaType="string"/>
+            <arg column="depth" javaType="_int"/>
+            <arg column="sort_order" javaType="_int"/>
+            <arg column="content" javaType="string"/>
+            <arg column="planned_sec" javaType="_int"/>
+            <arg column="actual_sec" javaType="java.lang.Integer"/>
+            <arg column="result" javaType="dev.laplap.play.PlayResult"/>
+            <arg column="timed_out" javaType="_boolean"/>
+        </constructor>
+    </resultMap>
+
+    <insert id="insertPlay" parameterType="dev.laplap.play.NewPlay" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO play_histories (lap_id, user_id, status, started_at, ended_at)
+        VALUES (#{lapId}, #{userId}, #{status}, #{startedAt}, #{endedAt})
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO play_history_items (history_id, label, depth, sort_order, content, planned_sec, actual_sec,
+                                        result, timed_out)
+        VALUES
+        <foreach collection="items" item="i" separator=",">
+            (#{i.historyId}, #{i.label}, #{i.depth}, #{i.sortOrder}, #{i.content}, #{i.plannedSec}, #{i.actualSec},
+             #{i.result}, #{i.timedOut})
+        </foreach>
+    </insert>
+
+    <select id="findOwned" resultMap="play">
+        SELECT ph.id, ph.lap_id, ph.user_id, ph.status, ph.started_at, ph.ended_at
+        FROM play_histories ph
+        JOIN laps l ON l.id = ph.lap_id AND l.deleted_at IS NULL
+        WHERE ph.id = #{id}
+          AND ph.user_id = #{userId}
+          AND ph.deleted_at IS NULL
+    </select>
+
+    <select id="findPage" resultMap="play">
+        SELECT id, lap_id, user_id, status, started_at, ended_at
+        FROM play_histories
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+        <if test="cursorAt != null">
+          AND (started_at &lt; #{cursorAt} OR (started_at = #{cursorAt} AND id &lt; #{cursorId}))
+        </if>
+        ORDER BY started_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findItems" resultMap="item">
+        SELECT id, history_id, label, depth, sort_order, content, planned_sec, actual_sec, result, timed_out
+        FROM play_history_items
+        WHERE history_id IN
+          <foreach collection="historyIds" item="h" open="(" separator="," close=")">#{h}</foreach>
+          AND deleted_at IS NULL
+        ORDER BY history_id, sort_order
+    </select>
+
+    <update id="updateItemResult">
+        UPDATE play_history_items
+        SET result = #{result}
+        WHERE history_id = #{historyId}
+          AND sort_order = #{sortOrder}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- DB-02: a play and its items are deleted together. -->
+    <update id="softDeletePlay">
+        UPDATE play_histories
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteItems">
+        UPDATE play_history_items
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE history_id = #{historyId}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>
