@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="dev.laplap.lap.LapMapper">
+
+    <resultMap id="lap" type="dev.laplap.lap.LapRow">
+        <constructor>
+            <idArg column="id" javaType="_long"/>
+            <arg column="user_id" javaType="_long"/>
+            <arg column="title" javaType="string"/>
+            <arg column="visibility" javaType="dev.laplap.lap.Visibility"/>
+            <arg column="published_at" javaType="java.time.Instant"/>
+            <arg column="content_updated_at" javaType="java.time.Instant"/>
+            <arg column="like_count" javaType="_int"/>
+            <arg column="comment_count" javaType="_int"/>
+            <arg column="download_count" javaType="_int"/>
+            <arg column="source_lap_id" javaType="java.lang.Long"/>
+            <arg column="version" javaType="_int"/>
+            <arg column="created_at" javaType="java.time.Instant"/>
+            <arg column="updated_at" javaType="java.time.Instant"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="item" type="dev.laplap.lap.LapItemRow">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="lap_id" javaType="_long"/>
+            <arg column="item_key" javaType="string"/>
+            <arg column="parent_item_key" javaType="string"/>
+            <arg column="sort_order" javaType="_int"/>
+            <arg column="depth" javaType="_int"/>
+            <arg column="content" javaType="string"/>
+            <arg column="duration_sec" javaType="_int"/>
+            <arg column="bg_color" javaType="string"/>
+            <arg column="text_color" javaType="string"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="lapColumns">
+        id, user_id, title, visibility, published_at, content_updated_at, like_count, comment_count,
+        download_count, source_lap_id, version, created_at, updated_at
+    </sql>
+
+    <!-- laps -->
+
+    <select id="findOwned" resultMap="lap">
+        SELECT <include refid="lapColumns"/>
+        FROM laps
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="findOwnedForUpdate" resultMap="lap">
+        SELECT <include refid="lapColumns"/>
+        FROM laps
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND deleted_at IS NULL
+        FOR UPDATE
+    </select>
+
+    <!-- SB-04: laps created in a UTC range (the client's last 7 local days), newest first. -->
+    <select id="findCreatedBetween" resultMap="lap">
+        SELECT <include refid="lapColumns"/>
+        FROM laps
+        WHERE user_id = #{userId}
+          AND created_at &gt;= #{from}
+          AND created_at &lt; #{to}
+          AND deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- P0002: keyset pagination over (created_at DESC, id DESC) (COM-08). -->
+    <select id="search" parameterType="dev.laplap.lap.LapSearch" resultMap="lap">
+        SELECT <include refid="lapColumns"/>
+        FROM laps
+        WHERE user_id = #{userId}
+          AND deleted_at IS NULL
+        <if test="titleLike != null">
+          AND title LIKE CONCAT('%', #{titleLike}, '%') ESCAPE '!'
+        </if>
+        <if test="from != null">
+          AND created_at &gt;= #{from}
+        </if>
+        <if test="to != null">
+          AND created_at &lt; #{to}
+        </if>
+        <if test="visibility != null">
+          AND visibility = #{visibility}
+        </if>
+        <if test="cursorAt != null">
+          AND (created_at &lt; #{cursorAt} OR (created_at = #{cursorAt} AND id &lt; #{cursorId}))
+        </if>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insertLap" parameterType="dev.laplap.lap.NewLap" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO laps (user_id, title, source_lap_id)
+        VALUES (#{userId}, #{title}, #{sourceLapId})
+    </insert>
+
+    <update id="updateLap">
+        UPDATE laps
+        SET title = #{title},
+            version = version + 1
+        <if test="contentChanged">
+            , content_updated_at = CURRENT_TIMESTAMP(3)
+        </if>
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- M0005-05, D-11: published_at is the time of the latest PRIVATE → PUBLISHED change. -->
+    <update id="updateVisibility">
+        UPDATE laps
+        SET published_at = IF(#{visibility} = 'PUBLISHED' AND visibility &lt;&gt; 'PUBLISHED',
+                              CURRENT_TIMESTAMP(3), published_at),
+            visibility = #{visibility}
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- lap_items -->
+
+    <select id="findItems" resultMap="item">
+        SELECT id, lap_id, item_key, parent_item_key, sort_order, depth, content, duration_sec, bg_color, text_color
+        FROM lap_items
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+        ORDER BY sort_order
+    </select>
+
+    <insert id="upsertItems">
+        INSERT INTO lap_items (lap_id, item_key, parent_item_key, sort_order, depth, content, duration_sec,
+                               bg_color, text_color)
+        VALUES
+        <foreach collection="items" item="i" separator=",">
+            (#{i.lapId}, #{i.itemKey}, #{i.parentItemKey}, #{i.sortOrder}, #{i.depth}, #{i.content},
+             #{i.durationSec}, #{i.bgColor}, #{i.textColor})
+        </foreach>
+        AS new
+        ON DUPLICATE KEY UPDATE
+            parent_item_key = new.parent_item_key,
+            sort_order = new.sort_order,
+            depth = new.depth,
+            content = new.content,
+            duration_sec = new.duration_sec,
+            bg_color = new.bg_color,
+            text_color = new.text_color,
+            deleted_at = NULL
+    </insert>
+
+    <update id="updateItem" parameterType="dev.laplap.lap.LapItemRow">
+        UPDATE lap_items
+        SET parent_item_key = #{parentItemKey},
+            sort_order = #{sortOrder},
+            depth = #{depth},
+            content = #{content},
+            duration_sec = #{durationSec},
+            bg_color = #{bgColor},
+            text_color = #{textColor}
+        WHERE lap_id = #{lapId}
+          AND item_key = #{itemKey}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteItems">
+        UPDATE lap_items
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND item_key IN
+          <foreach collection="keys" item="k" open="(" separator="," close=")">#{k}</foreach>
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- delete cascade (DB-02) -->
+
+    <update id="softDeleteLap">
+        UPDATE laps
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteAllItems">
+        UPDATE lap_items
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeletePlayHistoryItems">
+        UPDATE play_history_items phi
+        JOIN play_histories ph ON ph.id = phi.history_id
+        SET phi.deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE ph.lap_id = #{lapId}
+          AND phi.deleted_at IS NULL
+    </update>
+
+    <update id="softDeletePlayHistories">
+        UPDATE play_histories
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteComments">
+        UPDATE comments
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteLikes">
+        UPDATE lap_likes
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteDownloadsOfSource">
+        UPDATE lap_downloads
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE source_lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>

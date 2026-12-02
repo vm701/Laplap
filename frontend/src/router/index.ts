@@ -33,20 +33,33 @@ const routes: RouteRecordRaw[] = [
     name: 'reset-password',
     component: () => import('@/views/auth/ResetPasswordView.vue'),
   },
-  { path: '/app', redirect: '/app/laps/new' },
   {
-    path: '/app/laps/new',
-    name: 'lap-new',
+    // 8.1: app screens share the sidebar layout.
+    path: '/app',
+    component: () => import('@/components/app/AppLayout.vue'),
     meta: { requiresAuth: true },
-    component: () => import('@/views/PlaceholderView.vue'),
-    props: { title: 'Lap editor', milestone: 'M3' },
-  },
-  {
-    path: '/app/laps/:lapId(\\d+)',
-    name: 'lap-edit',
-    meta: { requiresAuth: true },
-    component: () => import('@/views/PlaceholderView.vue'),
-    props: { title: 'Lap editor', milestone: 'M3' },
+    children: [
+      { path: '', redirect: '/app/laps/new' },
+      {
+        path: 'laps/new',
+        name: 'lap-new',
+        meta: { requiresAuth: true },
+        component: () => import('@/views/app/LapEditorView.vue'),
+      },
+      {
+        path: 'laps/:lapId(\\d+)',
+        name: 'lap-edit',
+        meta: { requiresAuth: true },
+        component: () => import('@/views/app/LapEditorView.vue'),
+      },
+      {
+        path: 'community',
+        name: 'community',
+        meta: { requiresAuth: true },
+        component: () => import('@/views/PlaceholderView.vue'),
+        props: { title: 'Community', milestone: 'M5' },
+      },
+    ],
   },
   {
     path: '/app/laps/:lapId(\\d+)/play',
@@ -54,13 +67,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     component: () => import('@/views/PlaceholderView.vue'),
     props: { title: 'Play', milestone: 'M4' },
-  },
-  {
-    path: '/app/community',
-    name: 'community',
-    meta: { requiresAuth: true },
-    component: () => import('@/views/PlaceholderView.vue'),
-    props: { title: 'Community', milestone: 'M5' },
   },
   {
     path: '/:pathMatch(.*)*',

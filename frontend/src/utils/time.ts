@@ -114,3 +114,20 @@ export function parseDuration(text: string): number | null {
   if (!match) return null
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])
 }
+
+/**
+ * Lenient time-limit input for the editor (M0005-13): `HH:MM:SS`, `H:MM:SS`, `MM:SS` or `SS`, with
+ * minutes and seconds below 60 and at most 99:59:59. Returns seconds, or null when invalid.
+ *
+ *   parseDurationInput('1:30') → 90     parseDurationInput('01:02:03') → 3723
+ */
+export function parseDurationInput(text: string): number | null {
+  const trimmed = text.trim()
+  if (!/^\d{1,2}(:\d{1,2}){0,2}$/.test(trimmed)) return null
+  const parts = trimmed.split(':').map(Number)
+  while (parts.length < 3) parts.unshift(0)
+  const [h, m, s] = parts as [number, number, number]
+  if (m > 59 || s > 59) return null
+  const total = h * 3600 + m * 60 + s
+  return total <= MAX_DURATION_SEC ? total : null
+}
