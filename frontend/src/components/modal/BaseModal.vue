@@ -1,0 +1,239 @@
+<script setup lang="ts">
+/**
+ * In-app modal (COM-06): closes with ESC (top only), backdrop click and the X button,
+ * traps focus, animates in and out, and can be stacked on top of other modals.
+ */
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useOverlayStore } from '@/stores/overlay'
+import { getFocusable, trapTabKey } from '@/utils/focus'
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    title?: string
+    size?: 'sm' | 'md' | 'lg'
+    closeOnBackdrop?: boolean
+    showClose?: boolean
+  }>(),
+  { title: undefined, size: 'md', closeOnBackdrop: true, showClose: true },
+)
+
+const emit = defineEmits<{
+  (e: 'update:open', value: boolean): void
+  (e: 'close'): void
+  (e: 'after-leave'): void
+}>()
+
+const overlay = useOverlayStore()
+const panel = ref<HTMLElement | null>(null)
+const titleId = `modal-title-${Math.random().toString(36).slice(2, 9)}`
+let layerId: number | null = null
+let previouslyFocused: HTMLElement | null = null
+
+function requestClose() {
+  emit('update:open', false)
+  emit('close')
+}
+
+function onBackdropClick(event: MouseEvent) {
+  if (props.closeOnBackdrop && event.target === event.currentTarget && isTop()) requestClose()
+}
+
+function isTop() {
+  return layerId !== null && overlay.isTop(layerId)
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (panel.value && isTop()) trapTabKey(event, panel.value)
+}
+
+function register() {
+  if (layerId !== null) return
+  previouslyFocused = document.activeElement as HTMLElement | null
+  layerId = overlay.push(requestClose)
+  nextTick(() => {
+    if (!panel.value) return
+    const autofocus = panel.value.querySelector<HTMLElement>('[autofocus]')
+    const target = autofocus ?? getFocusable(panel.value)[0] ?? panel.value
+    target.focus()
+  })
+}
+
+function unregister() {
+  if (layerId === null) return
+  overlay.remove(layerId)
+  layerId = null
+  previouslyFocused?.focus?.()
+  previouslyFocused = null
+}
+
+watch(
+  () => props.open,
+  (open) => (open ? register() : unregister()),
+  { immediate: true },
+)
+
+onBeforeUnmount(unregister)
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="modal" appear @after-leave="emit('after-leave')">
+      <div
+        v-if="open"
+        class="modal-backdrop"
+        data-testid="modal-backdrop"
+        @mousedown.self="onBackdropClick"
+      >
+        <div
+          ref="panel"
+          class="modal-panel"
+          :class="`modal-${size}`"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="title ? titleId : undefined"
+          tabindex="-1"
+          @keydown="onKeydown"
+        >
+          <header v-if="title || showClose" class="modal-header">
+            <h2 v-if="title" :id="titleId" class="modal-title">{{ title }}</h2>
+            <slot name="header" />
+            <button
+              v-if="showClose"
+              type="button"
+              class="icon-btn modal-close"
+              aria-label="Close"
+              data-testid="modal-close"
+              @click="requestClose"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M6 6l12 12M18 6L6 18"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </header>
+          <div class="modal-body">
+            <slot />
+          </div>
+          <footer v-if="$slots.footer" class="modal-footer">
+            <slot name="footer" />
+          </footer>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style scoped>
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--color-backdrop);
+  backdrop-filter: blur(2px);
+}
+
+.modal-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(88vh, 900px);
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+  overflow: hidden;
+}
+
+.modal-sm {
+  max-width: var(--modal-width-sm);
+}
+.modal-md {
+  max-width: var(--modal-width-md);
+}
+.modal-lg {
+  max-width: var(--modal-width-lg);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) var(--space-3);
+}
+
+.modal-title {
+  flex: 1;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.modal-close {
+  margin-left: auto;
+}
+
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-6) var(--space-6);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Enter / leave animation */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity var(--duration-normal) var(--ease-standard);
+}
+.modal-enter-active .modal-panel {
+  transition:
+    transform var(--duration-slow) var(--ease-emphasized),
+    opacity var(--duration-normal) var(--ease-standard);
+}
+.modal-leave-active .modal-panel {
+  transition:
+    transform var(--duration-normal) var(--ease-exit),
+    opacity var(--duration-normal) var(--ease-exit);
+}
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+.modal-enter-from .modal-panel,
+.modal-leave-to .modal-panel {
+  opacity: 0;
+  transform: translateY(12px) scale(0.97);
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-panel {
+    max-width: none;
+    max-height: 92vh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .modal-enter-from .modal-panel,
+  .modal-leave-to .modal-panel {
+    transform: translateY(40px);
+  }
+}
+</style>

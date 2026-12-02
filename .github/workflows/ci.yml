@@ -1,0 +1,143 @@
+# CI (INF-06): tests and secret scanning on pull requests (and manual runs).
+# The job names `secrets`, `backend` and `frontend` are the required status checks of `main`.
+# Do not rename them without updating the branch protection rule.
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Detect changed areas
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Docs-only changes skip the heavy steps (INF-13) but the jobs still report success,
+          # so required checks never stay pending.
+          if [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
+             || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "$files"
+          run_all=false
+          echo "$files" | grep -qE '^(\.github/workflows/|docker-compose\.yml$)' && run_all=true
+          if $run_all || echo "$files" | grep -qE '^backend/'; then echo "backend=true" >> "$GITHUB_OUTPUT"; else echo "backend=false" >> "$GITHUB_OUTPUT"; fi
+          if $run_all || echo "$files" | grep -qE '^frontend/'; then echo "frontend=true" >> "$GITHUB_OUTPUT"; else echo "frontend=false" >> "$GITHUB_OUTPUT"; fi
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Local-only files are not tracked
+        run: |
+          for f in docs/LOCAL.md .env; do
+            if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+              echo "::error file=$f::$f must never be committed"; exit 1
+            fi
+          done
+          if git ls-files | grep -E '\.(key|pem|p12|jks)$|^temp_file/'; then
+            echo "::error::key files or temp_file/ are tracked"; exit 1
+          fi
+      - name: Install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$tarball" "$base/$tarball"
+          curl -sSfL -o checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $tarball\$" checksums.txt | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          sudo mv gitleaks /usr/local/bin/
+      - name: Scan full history for secrets
+        run: gitleaks git --redact --no-banner --verbose .
+
+  backend:
+    name: backend
+    needs: changes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Skip (no backend changes)
+        if: needs.changes.outputs.backend != 'true'
+        working-directory: .
+        run: echo "No backend changes; skipping tests."
+      - uses: actions/checkout@v7
+        if: needs.changes.outputs.backend == 'true'
+      - uses: actions/setup-java@v6
+        if: needs.changes.outputs.backend == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+        if: needs.changes.outputs.backend == 'true'
+      - name: Test (JUnit + Testcontainers)
+        if: needs.changes.outputs.backend == 'true'
+        run: ./gradlew test --no-daemon
+      - name: Upload test report
+        if: failure() && needs.changes.outputs.backend == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+          retention-days: 7
+
+  frontend:
+    name: frontend
+    needs: changes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Skip (no frontend changes)
+        if: needs.changes.outputs.frontend != 'true'
+        working-directory: .
+        run: echo "No frontend changes; skipping tests."
+      - uses: actions/checkout@v7
+        if: needs.changes.outputs.frontend == 'true'
+      - uses: actions/setup-node@v7
+        if: needs.changes.outputs.frontend == 'true'
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        if: needs.changes.outputs.frontend == 'true'
+        run: npm ci
+      - name: Lint
+        if: needs.changes.outputs.frontend == 'true'
+        run: npm run lint
+      - name: Unit tests (Vitest)
+        if: needs.changes.outputs.frontend == 'true'
+        run: npm test
+      - name: Type-check and build
+        if: needs.changes.outputs.frontend == 'true'
+        run: npm run build

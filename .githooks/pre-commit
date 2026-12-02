@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Blocks commits that contain secrets (REQUIREMENTS 4장 규칙 1).
+# Enable once per clone:  git config core.hooksPath .githooks
+set -euo pipefail
+
+for f in docs/LOCAL.md .env; do
+  if git diff --cached --name-only | grep -qx "$f"; then
+    echo "pre-commit: $f must never be committed." >&2
+    exit 1
+  fi
+done
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed (brew install gitleaks). CI will still scan." >&2
+  exit 0
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner

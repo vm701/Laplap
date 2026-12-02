@@ -1,0 +1,34 @@
+# gitleaks configuration (REQUIREMENTS 4장 규칙 1). Extends the default ruleset with
+# project rules for environment values that must stay in docs/LOCAL.md or Secrets.
+title = "laplap"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "laplap-jdbc-remote-host"
+description = "JDBC URL pointing at a non-local host (use the DB_URL environment variable)"
+regex = '''jdbc:mysql://(?:(?:\d{1,3}\.){3}\d{1,3}|[a-z0-9-]+\.[a-z0-9.-]+)'''
+keywords = ["jdbc:mysql://"]
+
+[[rules]]
+id = "laplap-sslip-host"
+description = "sslip.io address (use the APP_DOMAIN setting)"
+regex = '''[a-z0-9-]+\.\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}\.sslip\.io'''
+keywords = ["sslip.io"]
+
+[[rules]]
+id = "laplap-oci-object-storage-endpoint"
+description = "OCI Object Storage endpoint with namespace (use S3_ENDPOINT)"
+regex = '''[a-z0-9]+\.compat\.objectstorage\.[a-z0-9-]+\.oraclecloud\.com'''
+keywords = ["objectstorage"]
+
+[[rules]]
+id = "laplap-ssh-private-key-path"
+description = "Path to an SSH private key file"
+regex = '''\.ssh/[A-Za-z0-9._-]+\.(?:key|pem)'''
+keywords = [".ssh/"]
+
+[allowlist]
+description = "Example and lock files"
+paths = ['''\.env\.example$''', '''package-lock\.json$''']
