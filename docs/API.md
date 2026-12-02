@@ -56,6 +56,8 @@ Feature-specific codes:
 | 400 | `LAP_TOO_MANY_ITEMS` | More than 100 items in one lap (5.5) |
 | 403 | `OWN_LAP` | Like or download of your own lap (C0002-02) |
 | 409 | `ALREADY_DOWNLOADED` | Download while a live copy of the current content exists (C0002-05) |
+| 404 | `COMMENT_NOT_FOUND` | The lap is there but the comment (or the one replied to) was deleted or is not yours (DEL-03) |
+| 400 | `CANNOT_FOLLOW_SELF` | Follow or unfollow of yourself |
 
 The frontend client (`frontend/src/utils/api.ts`) turns these into `ApiError { status, code, message, fieldErrors }`;
 network failures become `status: 0, code: "NETWORK_ERROR"`.
@@ -109,7 +111,7 @@ on every endpoint (SEC-10, DEL-01).
 | Method & path | Body / query | Success | Errors |
 | --- | --- | --- | --- |
 | `GET /api/laps/recent?from=&to=` | UTC range `[from, to)` of `createdAt`, at most 31 days | `200 { "items": [LapSummary] }` newest first | 400 |
-| `GET /api/laps?title=&from=&to=&visibility=&cursor=&size=` | title: contains, case-insensitive; from/to: UTC range of `createdAt`; visibility: `PRIVATE`/`PUBLISHED` (omit for all) | `200 { items: [LapSummary], nextCursor }` newest first | 400 |
+| `GET /api/laps?title=&from=&to=&visibility=&sort=&cursor=&size=` | title: contains, case-insensitive; from/to: UTC range of `createdAt`; visibility: `PRIVATE`/`PUBLISHED` (omit for all); sort: `LATEST` (default), `OLDEST`, `STATUS` (published first, then newest; T0001-02) | `200 { items: [LapSummary], nextCursor }` | 400 |
 | `POST /api/laps` | `{ title, items: [Item] }` | `201 Lap` (version 0) | 400 `VALIDATION_FAILED` / `LAP_TOO_MANY_ITEMS` |
 | `GET /api/laps/{id}` | — | `200 Lap` | 404 |
 | `PUT /api/laps/{id}` | `{ title, version, items: [Item] }` — the whole lap | `200 Lap` | 400, 404, 409 `LAP_VERSION_CONFLICT` |
@@ -204,8 +206,10 @@ Rules:
   that is reactivated, never duplicated (DB-04).
 - Download (C0002-05): copies title, items and colors into a new `PRIVATE` lap of the caller with
   `sourceLapId` set and new item keys. `downloadCount` grows only on the caller's first download of that lap.
-  `state` is `DOWNLOAD` when no live copy exists, `DOWNLOAD_AGAIN` when the title or items changed after the last
-  download, otherwise `DOWNLOADED` (and `POST` answers 409). Download records stay when a copy is deleted.
+  `state` is `DOWNLOAD` when no live copy exists, `DOWNLOAD_AGAIN` when the title or items changed after the
+  newest **live** copy was made, otherwise `DOWNLOADED` (and `POST` answers 409). Download records stay when a copy
+  is deleted, so deleting copies never counts a download twice; but once the newest copy is deleted, the next
+  newest live copy is the one compared.
 
 ## Comments (C0002-06)
 
@@ -232,9 +236,77 @@ Rules:
 - Each root carries its first 3 replies (oldest first), `replyCount` and, when more exist, `repliesCursor`.
 - `mentionedUsername` is not part of `content`; the client shows it as `@username` in front. No mention when
   people answer themselves.
-- Only the author may edit or delete (someone else's comment is `404`). Editing sets `editedAt`. Deleting a
-  root also deletes its replies (DB-02).
+- Only the author may edit or delete. Editing sets `editedAt`. Deleting a root also deletes its replies (DB-02).
+- 404s tell the lap and the comment apart (DEL-03): the lap is checked first, so a deleted or private lap is
+  `NOT_FOUND` (also for its comments deleted with it); a lap that is there with a deleted comment — editing,
+  deleting or replying to it, or listing its replies — is `COMMENT_NOT_FOUND`, as is someone else's comment.
 - `commentCount` on the lap counts roots and replies.
+
+## Profiles and follows (C0003, T0001–T0003, M6)
+
+```jsonc
+// Profile — `me` is true for my own username (the web app opens T0001 instead, C0003-04)
+{ "username": "alice", "profileImageUrl": null, "followingCount": 3, "followerCount": 12,
+  "following": true, "me": false }
+
+// FollowState — my state towards that user and that user's numbers
+{ "following": true, "followerCount": 13, "followingCount": 3 }
+
+// FollowRow — `following`: I follow this user (Follow back / Following in T0003)
+{ "user": UserRef, "following": false, "followedAt": "…" }
+```
+
+| Method & path | Body / query | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /api/users/{username}` | — | `200 Profile` | 404 |
+| `GET /api/users/{username}/laps?cursor=&size=` | — | `200 { items: [CommunityLap], nextCursor }` published laps, newest `publishedAt` first | 400, 404 |
+| `PUT /api/users/{username}/follow` | — | `200 FollowState` (idempotent) | 400 `CANNOT_FOLLOW_SELF`, 404 |
+| `DELETE /api/users/{username}/follow` | — | `200 FollowState` (idempotent) | 400 `CANNOT_FOLLOW_SELF`, 404 |
+| `GET /api/me/following?cursor=&size=` | — | `200 { items: [FollowRow], nextCursor }` newest follow first | 400 |
+| `GET /api/me/followers?cursor=&size=` | — | `200 { items: [FollowRow], nextCursor }` newest follow first | 400 |
+| `PUT /api/me/profile-image` | multipart `file` | `200 { user: User }` | 400, 413, 415, 429 |
+
+- Page size: 20 by default, at most 50.
+- A follow is one row per pair that is reactivated (DB-04); `followedAt` is the latest (re)follow. Following
+  creates `NEW_FOLLOWER` only when the follow really started.
+- Profile image (T-02, SEC-08): at most 1 MB; the bytes must be JPEG or PNG (else `415`), 64–2048 px a side. The
+  server crops it to a centered square and re-encodes it as a 512×512 JPEG under a new key; the old file is
+  removed after the change is committed. 30 changes per user per hour (`429`). The web app crops in the browser
+  and uploads a JPEG.
+
+## Notifications (T0004, SB-02, 12장)
+
+```jsonc
+// Notification. `lap.state` is for me: AVAILABLE (published, or mine), DELETED, UNAVAILABLE (private now).
+// `lap.title` is null unless the lap is AVAILABLE or mine. `comment` only on LAP_COMMENTED / COMMENT_REPLIED:
+// `preview` is at most 120 characters (+ "…"), null when the comment was deleted.
+{ "id": 41, "type": "COMMENT_REPLIED", "createdAt": "…", "read": false, "actor": UserRef,
+  "lap": { "id": 7, "title": "Interview prep", "state": "AVAILABLE" },
+  "comment": { "preview": "Thanks!", "deleted": false } }
+```
+
+Types: `FOLLOWEE_PUBLISHED`, `FOLLOWEE_UPDATED`, `LAP_COMMENTED`, `COMMENT_REPLIED`, `LAP_LIKED`, `NEW_FOLLOWER`.
+
+| Method & path | Body / query | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /api/notifications?cursor=&size=` | — | `200 { items: [Notification], nextCursor }` newest first | 400 |
+| `GET /api/notifications/unread-count` | — | `200 { "count": 3 }` | — |
+| `POST /api/notifications/read` | — | `204`; every notification of mine is read | — |
+| `GET /api/notifications/stream` | `Accept: text/event-stream` | `200` Server-Sent Events | 401 |
+
+When they are made (in the transaction of the action, RT-01; never for your own actions):
+- `FOLLOWEE_PUBLISHED`: a lap goes `PRIVATE → PUBLISHED`; to every follower, once per lap and follower.
+- `FOLLOWEE_UPDATED`: a published lap's title or items change; to every follower, at most once per lap per hour.
+- `LAP_COMMENTED`: a comment or reply on my lap. `COMMENT_REPLIED`: a reply in my thread (I wrote the root) or
+  mentioning me; when I am also the lap's owner I get only `COMMENT_REPLIED`.
+- `LAP_LIKED`: once per user and lap, however often they like again. `NEW_FOLLOWER`: once per follower.
+- With more than 1000 followers (`app.notifications.fan-out-sync-limit`) follower notifications are made after
+  the commit, 500 at a time (RT-05).
+
+Stream (RT-02, RT-03): events `unread-count` (`{ "count": n }`, first event of every connection and after every
+change) and `notification` (`Notification`); a `:heartbeat` comment every 25 s; the server ends a connection
+after 30 minutes and the browser reconnects. Headers: `Cache-Control: no-store`, `X-Accel-Buffering: no`.
+Events go through Redis channel `laplap:notify:{userId}`, so any instance can serve the connection.
 
 ## Meta
 
