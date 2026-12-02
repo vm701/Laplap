@@ -128,6 +128,39 @@ Save rules (M0005-23, DB-05):
 - `DELETE` soft-deletes the lap with its items, play histories (+ items), comments, likes and the download records
   whose source is this lap. Notifications and a copy's own download record stay (DB-02, C0002-05).
 
+## Plays (M0006, P0001)
+
+Play history of the signed-in owner's own laps. Someone else's lap or play, and a deleted lap or play, are
+`404 NOT_FOUND` (SEC-10, DEL-01).
+
+```jsonc
+// PlayedItem (request): one item as it was played, in play order (pre-order, M0006-04)
+{ "depth": 1, "content": "Intro", "plannedSec": 60, "actualSec": 58, "result": "DONE", "timedOut": false }
+
+// Play (response)
+{ "id": 12, "lapId": 7, "status": "FINISHED", "startedAt": "…", "endedAt": "…",
+  "summary": { "done": 5, "failed": 2, "empty": 1 },
+  "items": [{ "label": "2-1", "depth": 2, "content": "…", "plannedSec": 30, "actualSec": 30,
+              "result": null, "timedOut": true }] }
+```
+
+| Method & path | Body / query | Success | Errors |
+| --- | --- | --- | --- |
+| `POST /api/laps/{id}/plays` | `{ status: "FINISHED" \| "ENDED_EARLY", startedAt, items: [PlayedItem] }` | `201 Play` | 400 `VALIDATION_FAILED` / `LAP_TOO_MANY_ITEMS`, 404 |
+| `GET /api/laps/{id}/plays?cursor=&size=` | — | `200 { items: [Play], nextCursor }` newest `startedAt` first, items included | 400, 404 |
+| `PATCH /api/plays/{playId}` | `{ "results": ["DONE", null, "FAILED", …] }` — one entry per item, in order | `200 Play` | 400, 404 |
+| `DELETE /api/plays/{playId}` | — | `204` | 404 |
+
+Rules:
+- The play is a snapshot (P0001-04): later lap edits never change it. The server derives `label` (`3`, `3-1`)
+  from order and `depth`; the first item must have depth 1.
+- Items: 1–100; `depth` 1–2; `content` ≤ 500 characters; `plannedSec` 0–359999 (0 = no limit, counts up);
+  `actualSec` `null` (never played) or 0–2678400; `result` `DONE` / `FAILED` / `null`; `timedOut` only for an
+  item with a limit that was played.
+- `endedAt` is the server time of the POST; a `startedAt` in the future is clamped to it.
+- `PATCH` changes results only; times never change (M0006-11).
+- `DELETE` soft-deletes the play and its items (DB-02).
+
 ## Meta
 
 `GET /api/meta` → `200 { "supportEmail": "..." }` — public settings the web app needs before sign-in (M0004-04).

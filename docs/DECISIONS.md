@@ -74,7 +74,24 @@ Format: `date · milestone · decision — reason`.
 - 2026-12-02 · M3 · Excel: `read-excel-file` (.xlsx), `papaparse` (.csv) and `write-excel-file` (template) — small, maintained, loaded lazily only when used (the npm `xlsx` package is outdated). Excel time cells (day fractions or 1899-12-30 dates) are converted to seconds; sub-item rows may appear anywhere after their parent and are grouped under it; nothing is imported if any row is invalid.
 - 2026-12-02 · M3 · Local backup: `localStorage["laplap:backup:{userId}:{lapId|new}"]`, written 3 s after the last change while unsaved and flushed on `beforeunload`; removed on save or Discard. Restoring keeps the backup's `version`, so a lap changed elsewhere meanwhile gives the usual 409.
 - 2026-12-02 · M3 · After the first save a new lap moves to `/app/laps/{id}` without reloading (selection and undo are kept).
-- 2026-12-02 · M3 · Until M4/M6: History shows a "coming with Play" toast, Play! saves and opens the M4 placeholder, the profile area opens a menu with Sign out only (T0001 and the unread badge come in M6).
+- 2026-12-02 · M3 · Until M4/M6 (History and Play replaced in M4): History shows a "coming with Play" toast, Play! saves and opens the M4 placeholder, the profile area opens a menu with Sign out only (T0001 and the unread badge come in M6).
 - 2026-12-02 · M3 · Deferred SHOULDs: drag-box selection (M0005-15) and modal ↔ URL query sync (COM-06) — the latter is planned with the stacked profile modals in M6.
 - 2026-12-02 · M3 · Desktop sidebar open/closed is stored in `localStorage["laplap:sidebar-open"]`; below 900 px the sidebar is a drawer that closes on navigation.
 
+## M4 — Play and history
+
+- 2026-12-02 · M4 · The client sends the snapshot of what was actually played (depth, content, planned/actual time, result, timed-out); the server checks ownership and limits and derives the number labels itself — the history is exactly what was on screen even if the lap is edited in another tab meanwhile (P0001-04).
+- 2026-12-02 · M4 · `POST /api/laps/{id}/plays` locks the lap row (`FOR UPDATE`) so a play cannot be added while that lap's delete cascade runs (DB-02).
+- 2026-12-02 · M4 · `PATCH /api/plays/{id}` takes the results of all items as one ordered array (length must match) and never changes times (M0006-11).
+- 2026-12-02 · M4 · The history list returns every play with its items and a ✓/✕/– summary — the accordion opens instantly and no detail endpoint is needed (≤ 20 plays × 100 items per page).
+- 2026-12-02 · M4 · Timer = pure `PlaySession` (`lib/playSession.ts`) fed with `performance.now()`; the screen runs on `requestAnimationFrame`, re-renders only when the shown second changes and moves the progress bar directly on the DOM (M0006-06).
+- 2026-12-02 · M4 · The 1-second 00:00:00 grace is measured on the play clock: pausing freezes it. A background tab catches up on return; each next item starts exactly when the previous one ran out, so no time is lost.
+- 2026-12-02 · M4 · ⏱ (`timedOut`) means the time limit ran out on the item — set on auto-advance and also when ✓/✕/Next is pressed during the grace second (actual time = limit).
+- 2026-12-02 · M4 · Recorded times are whole seconds rounded down; the countdown shows the remaining seconds rounded up, so the two always add up.
+- 2026-12-02 · M4 · Prev records the current item's time so far (like Next, result kept) before restarting the previous item; Prev on the first item restarts it. Next/Prev while paused stays paused.
+- 2026-12-02 · M4 · Leaving during the 3-2-1 countdown saves nothing (nothing was played). Leaving the play any other way (browser back, a link) asks the same "End this play?" as ← and saves ENDED_EARLY; the timer pauses while the question is open.
+- 2026-12-02 · M4 · If saving fails, the user can retry or leave without saving; staying shows the Finish screen with a retry. A lap deleted during the play (404) is announced and the user goes to `/app/laps/new`.
+- 2026-12-02 · M4 · Keyboard on the Play screen: Space = play/pause, ← / → = previous/next item (ignored while a button has keyboard focus, so that button keeps its own keys). Buttons do not take focus on mouse click.
+- 2026-12-02 · M4 · The timer turns to the warning color in the last 5 seconds and pulses red during the grace second; auto-advance flashes the screen and slides the next item in (M0006-13, no sound). The whole stage takes the item's background and text colors.
+- 2026-12-02 · M4 · Screen Wake Lock keeps the display on during a play where the browser supports it (ignored otherwise).
+- 2026-12-02 · M4 · History opened over the editor: if the lap was deleted elsewhere the modal closes with "This lap has been deleted."; the editor stays so unsaved edits still go through DEL-04 on Save.
