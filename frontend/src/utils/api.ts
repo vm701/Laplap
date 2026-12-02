@@ -1,6 +1,10 @@
 /**
  * Minimal JSON client for the same-origin `/api` (INF-04). Every non-2xx response is turned into an
  * {@link ApiError} carrying the server's common error body `{ code, message }` (11장).
+ *
+ * CSRF (SEC-03): the server hands out an `XSRF-TOKEN` cookie; state-changing requests send it back
+ * as the `X-XSRF-TOKEN` header. If the token was rotated meanwhile (`403 CSRF_INVALID`), the client
+ * fetches a fresh one and retries the request once.
  */
 export interface ApiErrorBody {
   code: string
@@ -27,11 +31,35 @@ const NETWORK_ERROR: ApiErrorBody = {
   message: 'Could not reach the server. Check your connection and try again.',
 }
 
+export const CSRF_COOKIE = 'XSRF-TOKEN'
+export const CSRF_HEADER = 'X-XSRF-TOKEN'
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | null | undefined>
   body?: unknown
   signal?: AbortSignal
   headers?: Record<string, string>
+}
+
+type UnauthorizedListener = () => void
+const unauthorizedListeners = new Set<UnauthorizedListener>()
+
+/**
+ * Called when a request fails with `401 UNAUTHORIZED` (the session ended, e.g. after a password reset
+ * on another device). Returns a function that removes the listener.
+ */
+export function onUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener)
+  return () => unauthorizedListeners.delete(listener)
+}
+
+export function readCookie(name: string): string | null {
+  for (const part of document.cookie.split(';')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key === name) return decodeURIComponent(rest.join('='))
+  }
+  return null
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -43,11 +71,7 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return url.pathname + url.search
 }
 
-export async function request<T>(
-  method: string,
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
+async function send(method: string, path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   let body: BodyInit | undefined
   if (options.body instanceof FormData) {
@@ -56,10 +80,13 @@ export async function request<T>(
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(options.body)
   }
+  if (!SAFE_METHODS.has(method)) {
+    const token = readCookie(CSRF_COOKIE)
+    if (token) headers[CSRF_HEADER] = token
+  }
 
-  let response: Response
   try {
-    response = await fetch(buildUrl(path, options.query), {
+    return await fetch(buildUrl(path, options.query), {
       method,
       headers,
       body,
@@ -70,20 +97,43 @@ export async function request<T>(
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError(0, NETWORK_ERROR)
   }
+}
 
-  if (!response.ok) {
-    let errorBody: ApiErrorBody = {
-      code: 'UNKNOWN',
-      message: 'Something went wrong. Please try again.',
+async function readError(response: Response): Promise<ApiError> {
+  let errorBody: ApiErrorBody = {
+    code: 'UNKNOWN',
+    message: 'Something went wrong. Please try again.',
+  }
+  try {
+    const parsed = (await response.json()) as Partial<ApiErrorBody>
+    if (parsed && typeof parsed.code === 'string')
+      errorBody = { ...errorBody, ...parsed } as ApiErrorBody
+  } catch {
+    // Non-JSON error (e.g. proxy error page): keep the generic message.
+  }
+  return new ApiError(response.status, errorBody)
+}
+
+export async function request<T>(
+  method: string,
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  let response = await send(method, path, options)
+  let error = response.ok ? null : await readError(response)
+
+  if (error?.code === 'CSRF_INVALID') {
+    // Any GET hands out a fresh token cookie; then try once more.
+    await send('GET', '/auth/me', {})
+    response = await send(method, path, options)
+    error = response.ok ? null : await readError(response)
+  }
+
+  if (error) {
+    if (error.status === 401 && error.code === 'UNAUTHORIZED') {
+      unauthorizedListeners.forEach((listener) => listener())
     }
-    try {
-      const parsed = (await response.json()) as Partial<ApiErrorBody>
-      if (parsed && typeof parsed.code === 'string')
-        errorBody = { ...errorBody, ...parsed } as ApiErrorBody
-    } catch {
-      // Non-JSON error (e.g. proxy error page): keep the generic message.
-    }
-    throw new ApiError(response.status, errorBody)
+    throw error
   }
 
   if (response.status === 204) return undefined as T
