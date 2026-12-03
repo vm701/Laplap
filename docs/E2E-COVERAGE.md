@@ -7,13 +7,15 @@
 
 (CROSSCUT 단계 끝에 채운다: 개수와 실패 목록(심각도순, 실행 ID 링크))
 
+진행: SETUP 완료 · ACCOUNTS 완료([20261203-0231Z-ACCOUNTS](e2e-runs/20261203-0231Z-ACCOUNTS.md), 26/26 통과) · 다음 EDITOR.
+
 | 결과 | 개수 |
 | --- | --- |
-| 통과 | 0 |
+| 통과 | 26 |
 | 실패 | 0 |
 | 보류 | 0 |
 | 범위 밖 | 14 |
-| 미검증 | 161 |
+| 미검증 | 135 |
 
 ## 범례
 
@@ -38,32 +40,32 @@
 
 | ID | 단계 | 방법 | 근거 | 결과 | 마지막 실행 ID | 메모(이력) |
 | --- | --- | --- | --- | --- | --- | --- |
-| SEC-02 | ACCOUNTS | API |  | 미검증 |  |  |
-| SEC-03 | ACCOUNTS | API |  | 미검증 |  |  |
-| SEC-04 | ACCOUNTS | API |  | 미검증 |  |  |
-| SEC-05 | ACCOUNTS | API+클릭 |  | 미검증 |  |  |
-| M0001-01 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0001-02 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0001-03 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0001-04 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0001-05 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0001-06 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0002-01 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0002-02 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0002-03 | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| M0002-04 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0003-01 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0003-02 | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| M0003-03 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0003-04 | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0003-05 (MUST, 결정) | ACCOUNTS | 클릭 |  | 미검증 |  |  |
-| M0004-01 | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| M0004-02 | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| M0004-03 | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| M0004-04 | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| M0004-05 (결정) | ACCOUNTS | 클릭+API |  | 미검증 |  |  |
-| ROUTE-01 [요구사항 외 행] | ACCOUNTS | 클릭 |  | 미검증 |  | 6장 라우팅: /app/** 비로그인 → /signin, 로그인 후 원래 경로로 |
-| ROUTE-02 [요구사항 외 행] | ACCOUNTS | 클릭 |  | 미검증 |  | 6장 라우팅: 로그인 사용자가 /signin·/signup → /app/laps/new |
+| SEC-02 | ACCOUNTS | API | 쿠키 HttpOnly·SameSite=Lax, Redis 세션, prod `secure: true` | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| SEC-03 | ACCOUNTS | API | 토큰 없음·틀림 → 403 CSRF_INVALID, 맞으면 200 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| SEC-04 | ACCOUNTS | API | 로그인 11회째 429·계정 잠금 없음, 중복확인 31회째·가입 11회째 429, 코드 5회 오류 → 재설정만 15분 잠금 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| SEC-05 | ACCOUNTS | API+클릭 | 로그인·재설정 실패가 원인과 무관하게 같은 메시지(API·화면) | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0001-01 | ACCOUNTS | 클릭 | 로고·Home → `/` 맨 위 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0001-02 | ACCOUNTS | 클릭 | Home/Features/About, 섹션으로 부드러운 스크롤 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0001-03 | ACCOUNTS | 클릭 | 5가지 핵심 가치 카드 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0001-04 | ACCOUNTS | 클릭 | "Laplap is a personal web project." | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0001-05 | ACCOUNTS | 클릭 | "Know your time." 히어로 + Play 데모 애니메이션(스크린샷 판정) | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0001-06 | ACCOUNTS | 클릭 | 비로그인 Sign in/Sign up, 로그인 시 Open app | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0002-01 | ACCOUNTS | 클릭 | 입력 2개·Enter 제출·보기 토글 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0002-02 | ACCOUNTS | 클릭 | redirect 경로로 복귀, 없으면 /app/laps/new | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0002-03 | ACCOUNTS | 클릭+API | "Invalid username or password." | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0002-04 | ACCOUNTS | 클릭 | Forgot password? → /reset-password, Create new account → /signup | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0003-01 | ACCOUNTS | 클릭 | 입력 3개 + Create account | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0003-02 | ACCOUNTS | 클릭+API | 중복 표시·수정 시 재확인·서버 409 USERNAME_TAKEN | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0003-03 | ACCOUNTS | 클릭 | 조건별 실시간 체크, 불일치 인라인 오류 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0003-04 | ACCOUNTS | 클릭 | 형식·Copy·Download·경고·체크박스 게이트·BCrypt 저장 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0003-05 (MUST, 결정) | ACCOUNTS | 클릭 | 가입 후 /app/laps/new 자동 로그인 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0004-01 | ACCOUNTS | 클릭+API | 4개 입력 + Reset, 기존 비밀번호 칸 없음 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0004-02 | ACCOUNTS | 클릭+API | 재설정 후 다른 기기 세션 401, /signin 성공 토스트 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0004-03 | ACCOUNTS | 클릭+API | 통합 오류 + 5회 오류 잠금 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0004-04 | ACCOUNTS | 클릭+API | "Lost your security code? Contact …", 주소는 /api/meta | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| M0004-05 (결정) | ACCOUNTS | 클릭+API | 같은 코드로 다시 재설정 204 | 통과 | 20261203-0231Z-ACCOUNTS |  |
+| ROUTE-01 [요구사항 외 행] | ACCOUNTS | 클릭 | /app/** → /signin?redirect=…, 로그인 후 복귀 | 통과 | 20261203-0231Z-ACCOUNTS | 6장 라우팅: /app/** 비로그인 → /signin, 로그인 후 원래 경로로 |
+| ROUTE-02 [요구사항 외 행] | ACCOUNTS | 클릭 | 로그인 상태 /signin·/signup → /app/laps/new | 통과 | 20261203-0231Z-ACCOUNTS | 6장 라우팅: 로그인 사용자가 /signin·/signup → /app/laps/new |
 
 ### EDITOR (37)
 
