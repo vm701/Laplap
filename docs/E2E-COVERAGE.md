@@ -7,15 +7,15 @@
 
 (CROSSCUT 단계 끝에 채운다: 개수와 실패 목록(심각도순, 실행 ID 링크))
 
-진행: SETUP 완료 · ACCOUNTS 완료([20261203-0231Z-ACCOUNTS](e2e-runs/20261203-0231Z-ACCOUNTS.md), 26/26 통과) · 다음 EDITOR.
+진행: SETUP 완료 · ACCOUNTS 완료([20261203-0231Z-ACCOUNTS](e2e-runs/20261203-0231Z-ACCOUNTS.md), 26/26 통과) · EDITOR 완료([20261203-0242Z-EDITOR](e2e-runs/20261203-0242Z-EDITOR.md), 36 통과 · 1 실패: M0005-14) · 다음 PLAY.
 
 | 결과 | 개수 |
 | --- | --- |
-| 통과 | 26 |
-| 실패 | 0 |
+| 통과 | 62 |
+| 실패 | 1 |
 | 보류 | 0 |
 | 범위 밖 | 14 |
-| 미검증 | 135 |
+| 미검증 | 98 |
 
 ## 범례
 
@@ -71,43 +71,43 @@
 
 | ID | 단계 | 방법 | 근거 | 결과 | 마지막 실행 ID | 메모(이력) |
 | --- | --- | --- | --- | --- | --- | --- |
-| DEL-02 | EDITOR | 클릭 |  | 미검증 |  |  |
-| DEL-04 | EDITOR | 클릭+API |  | 미검증 |  |  |
-| SB-01 | EDITOR | 클릭 |  | 미검증 |  |  |
-| SB-02 | EDITOR | 스크립트+클릭 |  | 미검증 |  |  |
-| SB-03 | EDITOR | 클릭 |  | 미검증 |  |  |
-| SB-04 | EDITOR | 클릭 |  | 미검증 |  |  |
-| SB-05 | EDITOR | 클릭 |  | 미검증 |  |  |
-| SB-06 | EDITOR | 클릭 |  | 미검증 |  |  |
-| SB-07 | EDITOR | 클릭 |  | 미검증 |  |  |
-| SB-08 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-01 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-02 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-03 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-04 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-05 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-06 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-07 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-08 | EDITOR | 클릭+스크립트 |  | 미검증 |  |  |
-| M0005-09 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-10 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-11 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-12 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-13 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-14 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-15 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-16 | EDITOR | 스크립트 |  | 미검증 |  |  |
-| M0005-17 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-18 | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-19 (SHOULD) | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-20 | EDITOR | 기존 테스트 |  | 미검증 |  |  |
-| M0005-21 | EDITOR | 클릭+스크립트 |  | 미검증 |  |  |
-| M0005-22 (MUST, 결정) | EDITOR | 클릭 |  | 미검증 |  |  |
-| M0005-23 | EDITOR | API |  | 미검증 |  |  |
-| M0005-24 | EDITOR | 클릭 |  | 미검증 |  |  |
-| P0002-01 | EDITOR | 클릭 |  | 미검증 |  |  |
-| P0002-02 | EDITOR | 클릭 |  | 미검증 |  |  |
-| P0002-03 | EDITOR | 클릭 |  | 미검증 |  |  |
+| DEL-02 | EDITOR | 클릭 | 편집기·Play 직접 입력 → 안내 → `/app/laps/new` | 통과 | 20261203-0242Z-EDITOR |  |
+| DEL-04 | EDITOR | 스크립트+API | 저장 시 404 → "Save as a new lap / Discard", 새 랩에 내용 보존 | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-01 | EDITOR | 클릭 | 아바타 첫 글자 + Username, 클릭 → T0001(`?m=me.laps`) | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-02 | EDITOR | 스크립트+클릭 | 다른 계정 팔로우 → 새로고침 없이 배지 +1씩(SSE), 129개 → `99+`, 클릭 → 알림 탭 | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-03 | EDITOR | 클릭 | 메뉴 `New lap`·`Community`만, 검색 메뉴 없음 | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-04 | EDITOR | 클릭 | 최근 7일 로컬 날짜 그룹·최신순이 API와 일치(8일 전 제외), 현재 랩 `aria-current`+강조 | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-05 | EDITOR | 클릭 | 마우스 오버 `…` → Delete, 확인 대화상자, 열린 랩 삭제 시 `/app/laps/new` | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-06 | EDITOR | 클릭 | `View all` → P0002 | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-07 | EDITOR | 클릭 | 열기 ~250ms 애니메이션, localStorage 기억(새로고침 유지), 390px 드로어(이동 시 닫힘) | 통과 | 20261203-0242Z-EDITOR |  |
+| SB-08 | EDITOR | 클릭 | `More` → `Sign out` → `/signin`, 보호 경로 차단 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-01 | EDITOR | 클릭 | placeholder `Type Title` + "Make your own laps." | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-02 | EDITOR | 클릭+API | 빈 새 랩 + 빈 상태 안내, Discard 시 서버에 안 만들어짐 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-03 | EDITOR | 클릭 | `Cmd+S`(기본 동작 막음)로 저장, 빈 제목 → `New Lap`, 항목 0개 저장 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-04 | EDITOR | 클릭 | 항목 없으면 비활성+툴팁, 변경 있으면 "Save and play / Cancel" | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-05 | EDITOR | 클릭+API | 먼저 저장 요구 → 게시 확인 문구 → 즉시 반영, 비공개 시 타인 404·좋아요 유지·재게시 복원 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-06 | EDITOR | 클릭 | 새 랩 비활성, 저장 후 P0001 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-07 | EDITOR | 클릭 | 선택 뒤 같은 depth, 없으면 끝, 번호 자동 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-08 | EDITOR | 클릭+스크립트 | csv/xlsx 파싱, Append/Replace/Cancel, 행 번호별 오류 목록, 1MB·100행·합계 100개 제한 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-09 | EDITOR | 클릭 | `?` 오버 → 형식 설명·양식 .xlsx 다운로드·단축키 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-10 | EDITOR | 클릭 | 번호·Content·Time·색 2개, 여러 줄 자동 높이 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-11 | EDITOR | 클릭 | 조작마다 `1.`·`2-1.` 즉시 재계산 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-12 | EDITOR | 클릭 | Tab·드래그·서버 모두 depth 2 제한, 자식 있는 항목은 하위 불가 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-13 | EDITOR | 클릭 | 잘못된 시간 인라인 오류 + 저장 차단, `99:59:59`까지 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-14 | EDITOR | 클릭 | 선택기 기능·대비 경고는 있으나 팝오버가 아래 카드에 가려 일부 프리셋 클릭 불가 | 실패 | 20261203-0242Z-EDITOR | 실패 상세: e2e-runs/20261203-0242Z-EDITOR.md (z-index 쌓임 맥락) |
+| M0005-15 | EDITOR | 클릭 | 클릭 선택(하늘색)·Shift 범위·Cmd 추가·Esc 해제 (드래그 박스 SHOULD 미구현) | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-16 | EDITOR | 스크립트 | 순서·하위·블록 이동, 표시선(불가 시 빨강), 자동 스크롤, 100개 드래그 평균 16.67ms | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-17 | EDITOR | 클릭 | 하위 포함 복사, 선택 뒤/끝 붙여넣기, 다른 랩에 붙여넣기, 100개에서 차단 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-18 | EDITOR | 클릭 | 입력란에선 글자만, 하위 항목 한 단계 승격(요구사항 예시와 일치) | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-19 (SHOULD) | EDITOR | 클릭 | Tab/Shift+Tab, ↑↓, Cmd+Z/Shift+Z | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-20 | EDITOR | 기존 테스트 | `itemTree.spec.ts` 25개 통과(이번 실행) | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-21 | EDITOR | 클릭+스크립트 | 라우터 가드 Save/Discard/Cancel, 변경 있을 때만 beforeunload | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-22 (MUST, 결정) | EDITOR | 클릭 | localStorage 백업 → "Restore unsaved changes?" → 저장 시 삭제 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-23 | EDITOR | API | 키 기준 upsert, 빠진 항목 soft delete, 안 바뀐 항목 `updated_at` 유지, 409·400 | 통과 | 20261203-0242Z-EDITOR |  |
+| M0005-24 | EDITOR | 클릭 | `Not saved yet`/`Unsaved changes`/`Saved` | 통과 | 20261203-0242Z-EDITOR |  |
+| P0002-01 | EDITOR | 클릭 | 생성일(로컬) 그룹 최신순, 커서 무한 스크롤 | 통과 | 20261203-0242Z-EDITOR |  |
+| P0002-02 | EDITOR | 클릭 | 제목 부분 일치·기간(로컬→UTC)·상태 필터, 결과 없음 안내 | 통과 | 20261203-0242Z-EDITOR |  |
+| P0002-03 | EDITOR | 클릭 | 모달 닫고 그 랩 열기 | 통과 | 20261203-0242Z-EDITOR |  |
 
 ### PLAY (19)
 
