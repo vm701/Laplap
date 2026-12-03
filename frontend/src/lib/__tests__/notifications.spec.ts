@@ -30,10 +30,10 @@ describe('notification messages (T0004-02)', () => {
     expect(text(note({ type: 'NEW_FOLLOWER', lap: null }))).toBe('@alice started following you.')
   })
 
-  it('does not name a lap I can no longer see', () => {
+  it('does not name a lap I can no longer see, but keeps it pressable (T0004-03, DEL-06)', () => {
     const n = note({ type: 'FOLLOWEE_UPDATED', lap: { id: 7, title: null, state: 'UNAVAILABLE' } })
     expect(text(n)).toBe('@alice updated a lap.')
-    expect(messageParts(n).some((p) => p.kind === 'lap')).toBe(false)
+    expect(messageParts(n)).toContainEqual({ kind: 'lap', text: 'a lap' })
   })
 
   it('opens an available lap, otherwise only tells why not (T0004-03)', () => {
