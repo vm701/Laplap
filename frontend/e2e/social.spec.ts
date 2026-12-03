@@ -806,9 +806,10 @@ test('T-02 profile image: crop editor (drag, zoom), 512×512 upload, old file re
       filename?: string,
     ) {
       if (value instanceof Blob) (window as unknown as { __lastUpload?: Blob }).__lastUpload = value
+      const loose = append as (this: FormData, n: string, v: string | Blob, f?: string) => void
       return filename === undefined
-        ? append.call(this, name, value)
-        : append.call(this, name, value as Blob, filename)
+        ? loose.call(this, name, value)
+        : loose.call(this, name, value, filename)
     } as typeof FormData.prototype.append
   })
   await page.reload()

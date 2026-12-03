@@ -5,17 +5,28 @@
 
 ## 전체 요약
 
-(CROSSCUT 단계 끝에 채운다: 개수와 실패 목록(심각도순, 실행 ID 링크))
-
-진행: SETUP 완료 · ACCOUNTS 완료([20261203-0231Z-ACCOUNTS](e2e-runs/20261203-0231Z-ACCOUNTS.md), 26/26 통과) · EDITOR 완료([20261203-0242Z-EDITOR](e2e-runs/20261203-0242Z-EDITOR.md), 36 통과 · 1 실패: M0005-14) · PLAY 완료([20261203-0315Z-PLAY](e2e-runs/20261203-0315Z-PLAY.md), 19/19 통과) · SOCIAL 완료([20261203-0335Z-SOCIAL](e2e-runs/20261203-0335Z-SOCIAL.md), 42 통과 · 3 실패: T0004-03, DEL-06, C0003-02) · 다음 CROSSCUT.
+CROSSCUT까지 마친 결과(2026-12-03, 마지막 실행 [20261203-0537Z-CROSSCUT](e2e-runs/20261203-0537Z-CROSSCUT.md)). MUST/SHOULD ID 175행(요구사항 외 행 2개 포함).
 
 | 결과 | 개수 |
 | --- | --- |
-| 통과 | 123 |
-| 실패 | 4 |
-| 보류 | 0 |
+| 통과 | 153 |
+| 실패 | 7 |
+| 보류 | 1 |
 | 범위 밖 | 14 |
-| 미검증 | 34 |
+| 미검증 | 0 |
+
+실패 목록(심각도순):
+
+| 심각도 | ID | 내용 | 실행 |
+| --- | --- | --- | --- |
+| 중 | T0004-03, DEL-06 | 남의 랩을 가리키는 팔로워 알림이 그 랩을 비공개로 바꾸거나 삭제한 뒤 '사라진 랩'으로 표시되지 않고 누를 수 없음 | [20261203-0335Z-SOCIAL](e2e-runs/20261203-0335Z-SOCIAL.md) |
+| 중 | M0005-14 | 색상 선택기 팝오버가 아래 카드에 가려 일부 프리셋을 고를 수 없음(z-index 쌓임 맥락) | [20261203-0242Z-EDITOR](e2e-runs/20261203-0242Z-EDITOR.md) |
+| 하 | COM-01, RESP-390, RESP-768 | My laps(T0001)의 긴 제목 행이 768·390px에서 ellipsis 없이 모달 밖으로 넘침(나머지 화면·드로어는 정상) | [20261203-0537Z-CROSSCUT](e2e-runs/20261203-0537Z-CROSSCUT.md) |
+| 하 | C0003-02 | 팔로우 중인 사용자의 버튼 문구가 `Unfollow`가 아님 | [20261203-0335Z-SOCIAL](e2e-runs/20261203-0335Z-SOCIAL.md) |
+
+보류: TEST-05 — CI는 PR마다 모든 테스트를 돌리고 M1–M6 모두 통과했지만, 배포 파이프라인이 M7이라 '통과해야 배포' 연결은 아직 확인할 대상이 없다.
+
+진행: SETUP · ACCOUNTS · EDITOR · PLAY · SOCIAL · CROSSCUT 완료 · 다음 HANDOFF(또는 `/e2e FIX <ID…>`).
 
 ## 범례
 
@@ -187,40 +198,40 @@
 
 | ID | 단계 | 방법 | 근거 | 결과 | 마지막 실행 ID | 메모(이력) |
 | --- | --- | --- | --- | --- | --- | --- |
-| COM-01 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| COM-02 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| COM-03 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| COM-04 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| COM-05 | CROSSCUT | 클릭+기존 테스트 |  | 미검증 |  |  |
-| COM-06 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| COM-07 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| COM-08 | CROSSCUT | API |  | 미검증 |  |  |
-| TZ-01 | CROSSCUT | API+기존 테스트 |  | 미검증 |  |  |
-| TZ-02 | CROSSCUT | API+기존 테스트 |  | 미검증 |  |  |
-| TZ-03 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| TZ-04 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| TZ-05 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| SEC-01 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| SEC-06 | CROSSCUT | 클릭 |  | 미검증 |  |  |
-| SEC-07 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| SEC-08 | CROSSCUT | API |  | 미검증 |  |  |
-| SEC-09 | CROSSCUT | API |  | 미검증 |  |  |
-| SEC-10 | CROSSCUT | API |  | 미검증 |  |  |
-| DB-01 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| DB-02 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| DB-03 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| DB-04 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| DB-05 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| DB-06 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| DB-07 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| RT-05 (SHOULD) | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| TEST-01 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| TEST-02 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| TEST-03 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| TEST-04 (SHOULD) | CROSSCUT | 스크립트 |  | 미검증 |  |  |
-| TEST-05 | CROSSCUT | 기존 테스트 |  | 미검증 |  |  |
-| RESP-390 [요구사항 외 행] | CROSSCUT | 클릭 |  | 미검증 |  | COM-01 세부: 모바일 390px에서 주요 화면 깨짐 없음, 사이드바 드로어 |
-| RESP-768 [요구사항 외 행] | CROSSCUT | 클릭 |  | 미검증 |  | COM-01 세부: 태블릿 768px에서 주요 화면 깨짐 없음 |
+| COM-01 | CROSSCUT | 클릭(스크린샷) | 1440/768/390에서 9개 주요 화면, 모바일 사이드바는 드로어. My laps(T0001)의 긴 제목 행이 768·390에서 모달 밖으로 넘쳐 잘림(RESP-390/768) | 실패 | 20261203-0537Z-CROSSCUT | 미검증 → 실패(20261203-0537Z-CROSSCUT) |
+| COM-02 | CROSSCUT | 클릭(스크린샷) | 기준: 화면 구성·흐름이 6장과 일치, 토큰 기반 색·간격, 모달·페이지 전환·리스트·호버 애니메이션 존재(getAnimations로 확인). 1440 스크린샷에서 깨짐 없음 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| COM-03 | CROSSCUT | 코드 | tokens.css 한 파일에 color 43·font 14·space 10·radius 5·shadow 5 + duration/ease 변수. 컴포넌트의 하드코딩 색은 13곳(랜딩 데모 창 점 3개, 색 배경 위 흰 글자, 크롭 오버레이 등 장식용)뿐 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| COM-04 | CROSSCUT | 클릭 | 비로그인 5화면·로그인 10화면의 UI 문구·placeholder·aria-label에 한중일 문자 0(브라우저 locale ko-KR에서도 영어), 한·중·일·이모지 입력이 저장·표시됨, CJK 글꼴 폴백 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| COM-05 | CROSSCUT | 클릭+기존 테스트 | 삭제 확인이 앱 모달(Cancel/Delete), 네이티브 대화상자 0; useDialog.spec 통과, ESLint no-alert 규칙(lint 통과) | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| COM-06 | CROSSCUT | 클릭 | T0002 위 C0003 스택(URL ?m=lap.34~user.sd_star), ESC는 맨 위만 닫음, 배경 클릭·X·뒤로 가기로 닫힘, Tab 30회 포커스 이탈 0, 열림·닫힘 전환 애니메이션, 딥링크로 열림 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| COM-07 | CROSSCUT | 클릭 | 목록 10곳(사이드바·커뮤니티·My laps·Following·Followers·Notifications·프로필 랩·댓글·히스토리·All laps) 모두 빈 상태 문구·스켈레톤(지연 주입)·오류+Try again(500 주입) | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| COM-08 | CROSSCUT | API | My laps 20+5, 댓글 10+2, 커뮤니티 11페이지 220행 중복·누락 없음, 페이지 사이에 새 행을 넣어도 반복 없음(keyset), 잘못된 커서 400 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TZ-01 | CROSSCUT | SQL+기존 테스트 | DB global/session +00:00, 앱 테이블 시각 컬럼 37개 모두 DATETIME(3), JVM TimeZone.setDefault(UTC)+connectionTimeZone UTC; SchemaConventionsTest.sessionTimeZoneIsUtc_TZ01 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TZ-02 | CROSSCUT | API | 8개 API 응답의 시각 필드 전부 …T…:…:….sssZ, +09:00 입력 → 같은 순간 Z로 반환 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TZ-03 | CROSSCUT | 스크립트+기존 테스트 | 같은 랩(publishedAt 05:54Z)이 Seoul 'Dec 3, 2026 2:54 PM' / LA 'Dec 2, 2026 9:54 PM'; time.spec 'shows the same instant in the viewer time zone' 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TZ-04 | CROSSCUT | 스크립트+기존 테스트 | 사이드바 그룹 Seoul 'Dec 3' / LA 'Dec 2', 최근 7일 요청 from/to가 각 시간대 자정(15:00Z / 08:00Z), 커뮤니티 날짜 검색 하루 → [로컬 자정, 다음 자정) UTC; time.spec localDateRangeToUtc 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TZ-05 | CROSSCUT | 클릭 | Asia/Seoul·locale ko-KR에서도 'Dec 3, 2026 2:43 PM', 항목 시간 '00:01:00', Play 남은 시간 '00:00:24 of 00:01:00' | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| SEC-01 | CROSSCUT | 기존 테스트+SQL+코드 | AuthFlowTest.signUpStoresOnlyHashes_SEC01 통과, users 36행 password·security_code 해시 모두 BCrypt($2a/$2b, 60자), 로그 문에 비밀번호·코드 없음 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| SEC-06 | CROSSCUT | 클릭+코드 | <img onerror>·<script>·<svg onload>·{{ }} 제목·항목·댓글이 에디터·사이드바·커뮤니티·상세 모달에 글자 그대로 표시, window.__xss 없음, 주입 요소 0; frontend/src에 v-html·innerHTML 0 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| SEC-07 | CROSSCUT | 코드+기존 테스트 | mapper XML 7개·Java에 `${` 0건, 정렬은 enum <choose> 화이트리스트; MapperSoftDeleteTest 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| SEC-08 | CROSSCUT | API | 텍스트·SVG·ELF·잘린 PNG를 .png/.jpg로 올리면 415, 진짜 PNG를 .gif·octet-stream으로 올리면 200 → 저장본은 JPEG(ffd8ff)로 재인코딩, PNG 메타데이터 제거 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| SEC-09 | CROSSCUT | API+기존 테스트 | API 응답에 CSP·X-Content-Type-Options: nosniff·Referrer-Policy·X-Frame-Options; HSTS는 HTTPS에서만(로컬 HTTP라 없음, DECISIONS M2); SecurityRulesTest.securityHeaders_SEC09 통과. SPA HTML 헤더는 M7 서빙 위치에서 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| SEC-10 | CROSSCUT | API+기존 테스트 | 타인 비공개 랩 10개 호출·타인 Play 수정·삭제 모두 404(없는 ID와 본문 동일), 타인 댓글 수정·삭제 404 COMMENT_NOT_FOUND, 비로그인 401; LapAccessTest.someoneElsesLapIs404_SEC10 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-01 | CROSSCUT | SQL+기존 테스트 | 앱 테이블 10개 모두 created_at·updated_at·deleted_at(flyway_schema_history는 Flyway 관리 테이블이라 제외); SchemaConventionsTest.everyTableHasTimestampColumnsWithMillis_DB01 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-02 | CROSSCUT | 기존 테스트 | LapDeleteCascadeTest.deleteCascadesToEverythingUnderTheLap_DB02, deletingACopyKeepsItsDownloadRecord_C0002_05 통과 (이번 실행 ./gradlew test 168/168) | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-03 | CROSSCUT | 기존 테스트 | MapperSoftDeleteTest.everyStatementFiltersSoftDeletedRows 통과(모든 mapper 문 검사) | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-04 | CROSSCUT | 기존 테스트+SQL | users.active_username 생성 컬럼(IF(deleted_at IS NULL, username, NULL)) 유니크; LikeTest·FollowTest 재활성화(같은 행), SchemaConventionsTest DB04 2개, LapSaveTest.keyOfDeletedItemCanComeBack_DB04 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-05 | CROSSCUT | 기존 테스트 | LapSaveTest.staleVersionIsConflict_DB05, LikeTest·FollowTest·DownloadTest 동시성 테스트, AuthFlowTest.duplicateUsernameIsRejected_M0003_02_DB05 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-06 | CROSSCUT | SQL | laps (user_id,created_at,id)·(visibility,published_at,id)·카운터 정렬 3개, follows·comments·notifications·play_histories 목록·커서 인덱스 존재 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| DB-07 | CROSSCUT | SQL+기존 테스트 | 스키마·11개 테이블 utf8mb4/utf8mb4_0900_ai_ci, utf8mb4 아닌 문자 컬럼 0; SchemaConventionsTest.everyTableUsesUtf8mb4_DB07 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| RT-05 (SHOULD) | CROSSCUT | 기존 테스트 | FollowerFanOutTest.manyFollowersAreNotifiedAsynchronouslyInBatches_RT05 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TEST-01 | CROSSCUT | 기존 테스트 | JUnit 5 + Spring Boot Test, TestcontainersConfiguration(MySQL·Redis)을 23개 테스트 클래스가 사용; 이번 실행 168/168 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TEST-02 | CROSSCUT | 기존 테스트 | 7개 규칙 모두 테스트 존재: AuthFlowTest·reset/SEC04 테스트·AuthRateLimitTest, LapSaveTest, LapDeleteCascadeTest·MapperSoftDeleteTest, LapAccessTest, DownloadTest, Like/Follow 동시성, NotificationRulesTest; 168/168 통과 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TEST-03 | CROSSCUT | 기존 테스트 | Vitest 25파일 200개 통과: itemTree.spec(이동·depth 제한·삭제 시 승격·복사·번호), playSession.spec(타이머), time.spec(시간대 변환) | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TEST-04 (SHOULD) | CROSSCUT | 스크립트 | e2e/crosscut.spec.ts 'TEST-04 …': UI로 가입 → 랩 작성·저장 → Play(✓✓) → 히스토리 → 게시 → 다른 계정이 좋아요·댓글·다운로드, API로 FINISHED·카운트 1/1/1 확인 | 통과 | 20261203-0537Z-CROSSCUT | 미검증 → 통과(20261203-0537Z-CROSSCUT) |
+| TEST-05 | CROSSCUT | 기존 테스트+CI 설정 | ci.yml이 PR마다 backend(./gradlew test)·frontend(lint·test) 잡을 돌리고 M1–M6 PR 실행 모두 success. 배포 파이프라인은 M7이라 '통과해야 배포' 연결은 아직 확인할 대상이 없음 | 보류 | 20261203-0537Z-CROSSCUT | 미검증 → 보류(20261203-0537Z-CROSSCUT) |
+| RESP-390 [요구사항 외 행] | CROSSCUT | 클릭(스크린샷) | 9화면에서 페이지 가로 스크롤 없음, 사이드바 드로어(Open menu로 열고 링크 누르면 닫힘). 그러나 프로필 My laps(T0001)에서 긴 제목 행이 ellipsis 없이 모달 밖으로 넘쳐 잘림(행 너비 480px > 390px; 날짜·카운터는 ≤640px에서 의도적으로 숨김) | 실패 | 20261203-0537Z-CROSSCUT | COM-01 세부: 모바일 390px에서 주요 화면 깨짐 없음, 사이드바 드로어; 미검증 → 실패(20261203-0537Z-CROSSCUT) |
+| RESP-768 [요구사항 외 행] | CROSSCUT | 클릭(스크린샷) | 9화면 페이지 가로 스크롤 없음, 드로어 동작. 프로필 My laps(T0001)에서 긴 제목 행은 ellipsis가 적용되지 않아 날짜가 모달 밖으로 잘림(행 772px > 768px) | 실패 | 20261203-0537Z-CROSSCUT | COM-01 세부: 태블릿 768px에서 주요 화면 깨짐 없음; 미검증 → 실패(20261203-0537Z-CROSSCUT) |
 
 ### 범위 밖 (M7) (14)
 

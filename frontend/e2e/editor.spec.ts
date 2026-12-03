@@ -51,7 +51,7 @@ async function outline(page: Page): Promise<string> {
     cards
       .map(
         (c) =>
-          `${c.innerText.split('\n')[0]}[${(c.querySelector('textarea') as HTMLTextAreaElement).value}]`,
+          `${(c as HTMLElement).innerText.split('\n')[0]}[${(c.querySelector('textarea') as HTMLTextAreaElement).value}]`,
       )
       .join(' '),
   )
@@ -135,9 +135,9 @@ test('M0005-16 drag and drop: reorder, drag right to nest, block moves with chil
 
 test('M0005-16 100 items: drag frame time and edge auto-scroll', async ({ page }) => {
   const c = await api('M0005-16-100-setup')
-  const items = []
+  const items: ReturnType<typeof item>[] = []
   for (let i = 1; i <= 100; i++) {
-    const parent = i % 5 === 2 ? items[items.length - 1]!.key : null
+    const parent: string | null = i % 5 === 2 ? items[items.length - 1]!.key : null
     items.push(
       item(`Item ${i}`, parent && items[items.length - 1]!.parentKey === null ? parent : null),
     )
