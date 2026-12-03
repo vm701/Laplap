@@ -75,6 +75,11 @@ export class ApiClient {
     return res.body
   }
 
+  /** Cookie header of this client's jar (for streaming requests made outside `raw`). Never written to evidence. */
+  cookieHeader(): string {
+    return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ')
+  }
+
   async signIn(username: string, password: string): Promise<void> {
     await this.call('POST', '/api/auth/signin', { username, password })
     this.username = username
