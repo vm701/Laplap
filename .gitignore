@@ -38,3 +38,8 @@ frontend/dist/
 frontend/coverage/
 *.local
 *.log
+
+# --- E2E verification (raw evidence stays local; docs/e2e-runs/ is committed) ---
+e2e-results/
+frontend/test-results/
+frontend/playwright-report/
