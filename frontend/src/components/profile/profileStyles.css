@@ -1,6 +1,8 @@
 /* Shared by the profile tabs and C0003: rows, empty and error states (COM-07, COM-08). */
 .list {
   display: grid;
+  /* A long title must not widen the track past the modal; the row ellipsizes instead (COM-01). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -20,6 +22,7 @@
 .row-btn {
   display: flex;
   flex: 1;
+  width: 100%;
   min-width: 0;
   align-items: center;
   gap: var(--space-3);

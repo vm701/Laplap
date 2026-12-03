@@ -18,12 +18,15 @@ const VERB: Record<NotificationType, [string, string]> = {
   NEW_FOLLOWER: [' started following you.', ''],
 }
 
-/** `@alice published @Interview prep.` — a lap I can no longer see has no title: "a lap". */
+/**
+ * `@alice published @Interview prep.` — a lap I can no longer see has no title: "a lap", still pressable so it
+ * can say the lap is gone or private (T0004-03, DEL-06).
+ */
 export function messageParts(n: AppNotification): MessagePart[] {
   const [before, after] = VERB[n.type]
   const parts: MessagePart[] = [{ kind: 'user', username: n.actor.username }, { kind: 'text', text: before }]
   if (n.lap) {
-    parts.push(n.lap.title === null ? { kind: 'text', text: 'a lap' } : { kind: 'lap', text: `@${n.lap.title}` })
+    parts.push(n.lap.title === null ? { kind: 'lap', text: 'a lap' } : { kind: 'lap', text: `@${n.lap.title}` })
   }
   if (after) parts.push({ kind: 'text', text: after })
   return parts

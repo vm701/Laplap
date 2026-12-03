@@ -8,7 +8,11 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import { normalizeHex, PRESET_COLORS } from '@/lib/color'
 
 const props = defineProps<{ modelValue: string | null; label: string; fallback: string }>()
-const emit = defineEmits<{ (e: 'update:modelValue', value: string | null): void }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string | null): void
+  /** The card raises itself while a panel is open, so later cards cannot cover it (M0005-14). */
+  (e: 'open-change', open: boolean): void
+}>()
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -17,6 +21,7 @@ const hex = ref('')
 const flipUp = ref(false)
 
 watch(open, async (value) => {
+  emit('open-change', value)
   if (!value) {
     document.removeEventListener('pointerdown', onDocumentPointerDown, true)
     return
@@ -59,7 +64,10 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown, true))
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+  if (open.value) emit('open-change', false)
+})
 </script>
 
 <template>

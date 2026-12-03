@@ -132,3 +132,10 @@ Format: `date · milestone · decision — reason`.
 - 2026-12-03 · M6 · Sidebar: the avatar and username open T0001 (SB-01), a bell with the unread badge (`99+`, pops when it grows) opens T0004 (SB-02), and Sign out moved into a `⋯` menu.
 - 2026-12-03 · M6 · T0001 sorts `LATEST | OLDEST | STATUS`; status order is Published first, then newest. Opening T0004 marks everything read; the rows that were unread stay highlighted until the tab is left, and notifications that arrive while it is open are added on top and read at once.
 - 2026-12-03 · M6 · C0003 groups published laps by the local date of `publishedAt`. Follow / Unfollow there is optimistic; in T0003 "Following" asks before unfollowing, in T0002 Unfollow does not.
+
+## E2E fixes
+
+- 2026-12-03 · FIX · T0004-03/DEL-06: a lap the recipient can no longer see is still a pressable "a lap" (no title), so it can say "This lap has been deleted." / "This lap is no longer available."
+- 2026-12-03 · FIX · C0003-02: the follow button reads `Unfollow` (user-minus icon) while following, without `aria-pressed` since the label itself changes; T0003 keeps its `Following` button.
+- 2026-12-03 · FIX · M0005-14: an item card lifts itself to `z-index: 2` while one of its color panels is open (above later cards' controls, below the sticky toolbar at 3).
+- 2026-12-03 · FIX · COM-01: profile lists and C0003 use a `minmax(0, 1fr)` grid column so long titles ellipsize; list row buttons fill the row, so the whole row is pressable.

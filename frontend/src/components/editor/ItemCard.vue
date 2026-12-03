@@ -28,6 +28,11 @@ const emit = defineEmits<{
 }>()
 
 const textarea = ref<HTMLTextAreaElement | null>(null)
+/** Open color panels in this card; while any is open the card sits above its neighbours (M0005-14). */
+const openPickers = ref(0)
+function onPickerOpen(open: boolean) {
+  openPickers.value = Math.max(0, openPickers.value + (open ? 1 : -1))
+}
 const depth = computed(() => (props.item.parentKey === null ? 1 : 2))
 const lowContrast = computed(() => isLowContrast(props.item.bgColor, props.item.textColor))
 const cardStyle = computed(() => ({
@@ -82,7 +87,7 @@ defineExpose({ focusContent, autosize })
 <template>
   <div
     class="item-card"
-    :class="{ selected, dragging, fresh, sub: depth === 2 }"
+    :class="{ selected, dragging, fresh, sub: depth === 2, 'picker-open': openPickers > 0 }"
     :style="cardStyle"
     :data-flip-key="item.key"
     :data-key="item.key"
@@ -124,12 +129,14 @@ defineExpose({ focusContent, autosize })
         label="Background color"
         :fallback="DEFAULT_BG"
         @update:model-value="emit('update', { bgColor: $event })"
+        @open-change="onPickerOpen"
       />
       <ColorPicker
         :model-value="item.textColor"
         label="Text color"
         :fallback="DEFAULT_TEXT"
         @update:model-value="emit('update', { textColor: $event })"
+        @open-change="onPickerOpen"
       >
         <span class="text-swatch" :style="{ color: item.textColor ?? DEFAULT_TEXT }">A</span>
       </ColorPicker>
@@ -166,6 +173,11 @@ defineExpose({ focusContent, autosize })
     border-color var(--duration-fast) var(--ease-standard),
     opacity var(--duration-normal) var(--ease-standard),
     margin-left var(--duration-normal) var(--ease-standard);
+}
+.item-card.picker-open {
+  /* Each card's .controls is its own stacking context (z-index 1); lift the whole card over later ones,
+     but stay under the sticky toolbar (z-index 3). */
+  z-index: 2;
 }
 .item-card.sub {
   --indent: var(--item-indent, 32px);
