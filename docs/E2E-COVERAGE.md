@@ -29,8 +29,8 @@
 | 항목 | 결과 | 마지막 실행 ID | 메모 |
 | --- | --- | --- | --- |
 | 시드 스크립트(`npm run seed -- --reset`) 두 번 실행해 같은 결과 | 통과 | 20261203-0136Z-SETUP | 개수·ID·알림 종류별 수가 두 번 모두 같음 |
-| ③ 스크립트 스모크: 시드 계정 로그인 → `/app/laps/new` | 통과 | 20261203-0136Z-SETUP | `e2e/smoke.spec.ts` |
-| ① 클릭 스모크: 같은 흐름을 Playwright MCP로 | 미검증 | 20261203-0136Z-SETUP | Playwright MCP를 이번 세션에 추가 → Claude Code 재시작 후 도구가 잡힘. 다음 `/e2e`에서 SETUP을 이어서 한다 |
+| ③ 스크립트 스모크: 시드 계정 로그인 → `/app/laps/new` | 통과 | 20261203-0216Z-SETUP | `e2e/smoke.spec.ts` (20261203-0136Z-SETUP에서도 통과) |
+| ① 클릭 스모크: 같은 흐름을 Playwright MCP로 | 통과 | 20261203-0216Z-SETUP | 미검증(20261203-0136Z-SETUP, MCP 재시작 전) → 통과(20261203-0216Z-SETUP) |
 
 ## 판정표
 

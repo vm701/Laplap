@@ -43,3 +43,6 @@ frontend/coverage/
 e2e-results/
 frontend/test-results/
 frontend/playwright-report/
+
+# Playwright MCP page snapshots (moved into e2e-results/<run>/logs/)
+.playwright-mcp/
