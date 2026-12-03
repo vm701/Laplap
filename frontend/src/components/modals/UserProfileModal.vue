@@ -119,11 +119,10 @@ onMounted(load)
           class="btn follow"
           :class="profile.following ? 'btn-secondary' : 'btn-primary'"
           :disabled="following"
-          :aria-pressed="profile.following"
           @click="toggleFollow"
         >
-          <AppIcon :name="profile.following ? 'check' : 'user-plus'" :size="16" />
-          {{ profile.following ? 'Following' : 'Follow' }}
+          <AppIcon :name="profile.following ? 'user-minus' : 'user-plus'" :size="16" />
+          {{ profile.following ? 'Unfollow' : 'Follow' }}
         </button>
       </header>
 
@@ -166,6 +165,8 @@ onMounted(load)
 <style scoped>
 .user-profile {
   display: grid;
+  /* Never wider than the modal: long names, numbers and titles wrap or ellipsize (COM-01). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-height: 40vh;
   align-content: start;
@@ -186,14 +187,19 @@ onMounted(load)
 }
 .numbers {
   display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
+}
+.numbers span {
+  white-space: nowrap;
 }
 .numbers strong {
   color: var(--color-text);
 }
 .follow {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;

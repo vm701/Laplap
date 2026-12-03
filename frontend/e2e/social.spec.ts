@@ -695,9 +695,9 @@ test('C0003-01 C0003-02 C0003-03 T0002-02 T0002-03 T0003-02 T0003-03 follow from
   await shot(page, 'C0003-01', 'profile')
 
   const follow = p.locator('button.follow')
-  await expect(follow).toHaveText(/Follow/)
+  await expect(follow).toHaveText('Follow')
   await follow.click()
-  await expect(follow).toHaveAttribute('aria-pressed', 'true')
+  await expect(follow).toHaveText('Unfollow')
   expect(await followers(), 'follower number moves at once').toBe(before + 1)
   await shot(page, 'C0003-02', 'following')
   await p.getByText(c2.title).click()
@@ -742,17 +742,12 @@ test('C0003-01 C0003-02 C0003-03 T0002-02 T0002-03 T0003-02 T0003-03 follow from
 })
 
 test('C0003-02 a followed user shows an "Unfollow" button', async ({ page }) => {
-  test.fail(
-    true,
-    'App bug: C0003 shows "Following" (with a check) instead of "Unfollow" when already following',
-  )
   const a = await api('a', 'C0003-02-label')
   await a.call('PUT', `/api/users/${accounts.c.username}/follow`)
   await signInAs(page, 'a', `/app/community?m=user.${accounts.c.username}`)
   const p = topDialog(page)
-  await expect(p.locator('button.follow')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.locator('button.follow')).toHaveText('Unfollow')
   await shot(page, 'C0003-02', 'label-when-following')
-  await expect(p.locator('button.follow')).toHaveText('Unfollow', { timeout: 2000 })
 })
 
 test('C0003-04 pressing my own username opens T0001 instead of C0003', async ({ page }) => {
@@ -1042,10 +1037,6 @@ test('T0004-01 T0004-02 T0004-03 T0004-04 DEL-06 notifications tab: messages, hi
 test('T0004-03 DEL-06 a follower presses the notification of a lap that went private or was deleted and is told why', async ({
   page,
 }) => {
-  test.fail(
-    true,
-    'App bug: for laps the recipient does not own, a gone lap shows as plain text "a lap" with nothing to press, so neither message appears',
-  )
   const f = 'T0004-03-follower-gone'
   const a = await api('a', f)
   const b = await api('b', f)
@@ -1074,11 +1065,22 @@ test('T0004-03 DEL-06 a follower presses the notification of a lap that went pri
     f,
     `SELECT n.id, n.type, n.lap_id, l.visibility, l.deleted_at IS NOT NULL AS lap_deleted FROM notifications n JOIN laps l ON l.id=n.lap_id WHERE n.recipient_id=${accounts.b.id} AND n.lap_id IN (${toHide.id}, ${toDelete.id})`,
   )
-  // Pressing the text where the lap would be: expected "This lap has been deleted." / "This lap is no longer available."
-  await first.locator('.message').getByText('a lap').click()
-  await expect(appAlert(page)).toHaveText(/This lap (has been deleted|is no longer available)\./, {
-    timeout: 2000,
-  })
+  // Each row's "a lap" is a button; one says deleted, the other no longer available, and nothing navigates.
+  const url = page.url()
+  const messages: string[] = []
+  for (const row of [goneRows.nth(0), goneRows.nth(1)]) {
+    await row.locator('.message').getByRole('button', { name: 'a lap' }).click()
+    await expect(appAlert(page)).toBeVisible()
+    messages.push((await appAlert(page).innerText()).trim())
+    await shot(page, 'T0004-03', `follower-gone-alert-${messages.length}`)
+    await appAlert(page).getByRole('button').click()
+    await expect(appAlert(page)).toHaveCount(0)
+  }
+  note(f, `alerts: ${JSON.stringify(messages)}`)
+  expect(messages.some((m) => m.includes('This lap has been deleted.')), 'DEL-06').toBe(true)
+  expect(messages.some((m) => m.includes('This lap is no longer available.')), 'T0004-03 private').toBe(true)
+  expect(page.url(), 'no navigation').toBe(url)
+  expect(await goneRows.count(), 'the rows stay after pressing').toBeGreaterThanOrEqual(2)
 })
 
 test('T0004-05 RT-01 RT-02 RT-03 live badge, opening the tab reads all, live rows on top, Redis relay, reconnect', async ({
