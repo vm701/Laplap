@@ -10,13 +10,16 @@ import {
   indent,
   indexOfKey,
   insertAfter,
+  insertAtGap,
   MAX_ITEMS,
   moveBlocks,
+  normalize,
   outdent,
   pasteAfter,
   removeWithPromotion,
   selectRange,
   type DropProjection,
+  withNewKeys,
   type EditorItem,
 } from '@/lib/itemTree'
 
@@ -183,6 +186,33 @@ export const useEditorStore = defineStore('editor', () => {
     selectOnly(item.key)
     focusRequest.value = item.key
     return item.key
+  }
+
+  /** Index of the gap before `key`; the end of the list for null. */
+  function gapIndex(beforeKey: string | null): number {
+    const i = beforeKey === null ? -1 : indexOfKey(items.value, beforeKey)
+    return i === -1 ? items.value.length : i
+  }
+
+  /** FIX-M0005-15 / -16: a new item in the gap the user pointed at (before `beforeKey`, or at the end). */
+  function addItemAt(beforeKey: string | null): string | null {
+    if (isFull.value) return null
+    const item = createItem()
+    change({ title: title.value, items: insertAtGap(items.value, gapIndex(beforeKey), [item]) })
+    selectOnly(item.key)
+    focusRequest.value = item.key
+    return item.key
+  }
+
+  /** FIX-M0005-15: paste the copied items into the gap the user pointed at. False when over 100 items. */
+  function pasteAt(beforeKey: string | null): boolean {
+    if (clipboard.value.length === 0) return true
+    if (items.value.length + clipboard.value.length > MAX_ITEMS) return false
+    const pasted = withNewKeys(normalize(clipboard.value))
+    change({ title: title.value, items: insertAtGap(items.value, gapIndex(beforeKey), pasted) })
+    selection.value = pasted.map((i) => i.key)
+    anchorKey.value = selection.value[0] ?? null
+    return true
   }
 
   function deleteSelected(): boolean {
@@ -365,6 +395,8 @@ export const useEditorStore = defineStore('editor', () => {
     outdentSelected,
     copySelected,
     paste,
+    pasteAt,
+    addItemAt,
     drop,
     importItems,
     undo,

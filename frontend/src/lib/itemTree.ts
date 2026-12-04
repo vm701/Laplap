@@ -256,6 +256,29 @@ export function pasteAfter(
   return { items: normalize([...items.slice(0, end), ...pasted, ...items.slice(end)]), pastedKeys }
 }
 
+/**
+ * FIX-M0005-15: puts `added` (fresh keys, already normalized) into the gap before `items[gap]`
+ * (`gap === items.length` is the end). In a gap between sub-items, plain items become sub-items of that
+ * block; blocks that have sub-items of their own cannot go two levels deep, so they land after the block.
+ */
+export function insertAtGap(
+  items: readonly EditorItem[],
+  gap: number,
+  added: readonly EditorItem[],
+): EditorItem[] {
+  const at = Math.max(0, Math.min(gap, items.length))
+  const next = items[at]
+  if (next && next.parentKey !== null) {
+    if (!added.some((i) => i.parentKey !== null)) {
+      const asChildren = added.map((i) => ({ ...i, parentKey: next.parentKey }))
+      return [...items.slice(0, at), ...asChildren, ...items.slice(at)]
+    }
+    const [, end] = blockRange(items, indexOfKey(items, next.parentKey))
+    return normalize([...items.slice(0, end), ...added, ...items.slice(end)])
+  }
+  return normalize([...items.slice(0, at), ...added, ...items.slice(at)])
+}
+
 export interface DropProjection {
   /** Insert position in the list without the dragged items. */
   index: number

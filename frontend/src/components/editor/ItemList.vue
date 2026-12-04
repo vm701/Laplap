@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
  * The item list of the editor with drag and drop (M0005-16).
+ * FIX-M0005-14: a card can be grabbed anywhere outside its fields, not only by the grip.
  *
  * Dragging is done with pointer events and never changes the list until the drop:
  * - the dragged cards stay in place (dimmed), so the other cards never move while dragging and their
@@ -77,7 +78,11 @@ function setCard(key: string, el: unknown) {
   else cards.delete(key)
 }
 
+/** The click that ends a drag must not change the selection. */
+let suppressClick = false
+
 function onSelect(key: string, event: MouseEvent) {
+  if (suppressClick) return
   editor.select(key, { range: event.shiftKey, toggle: event.metaKey || event.ctrlKey })
 }
 
@@ -174,6 +179,8 @@ async function onPointerUp(event: PointerEvent) {
   const projection = drag.projection
   endDrag()
   if (!wasActive) return
+  suppressClick = true
+  setTimeout(() => (suppressClick = false), 0)
   if (projection?.allowed) {
     flip.capture()
     editor.drop(keys, projection)
@@ -238,6 +245,21 @@ function scrollToKey(key: string) {
 
 onBeforeUnmount(endDrag)
 
+const emit = defineEmits<{ (e: 'too-many'): void }>()
+
+/** FIX-M0005-15 / -16: add or paste in the gap before `key` (or after it, for the last card). */
+function gapKey(key: string, where: 'before' | 'after'): string | null {
+  if (where === 'before') return key
+  const i = editor.items.findIndex((item) => item.key === key)
+  return editor.items[i + 1]?.key ?? null
+}
+function insertAt(key: string, where: 'before' | 'after') {
+  if (!editor.addItemAt(gapKey(key, where))) emit('too-many')
+}
+function pasteAt(key: string, where: 'before' | 'after') {
+  if (!editor.pasteAt(gapKey(key, where))) emit('too-many')
+}
+
 defineExpose({ focusItem, scrollToKey })
 </script>
 
@@ -259,11 +281,15 @@ defineExpose({ focusItem, scrollToKey })
       :selected="editor.selectedSet.has(item.key)"
       :dragging="draggingSet.has(item.key)"
       :fresh="editor.freshKeys.has(item.key)"
+      :can-paste="editor.clipboard.length > 0"
+      :last="index === editor.items.length - 1"
       @select="onSelect(item.key, $event)"
       @update="editor.updateItem(item.key, $event)"
       @time-valid="editor.setTimeValid(item.key, $event)"
       @handle-down="onHandleDown(item.key, $event)"
       @editing="editor.clearSelection()"
+      @insert="insertAt(item.key, $event)"
+      @paste="pasteAt(item.key, $event)"
     />
     <div
       v-if="indicator"

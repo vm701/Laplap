@@ -48,17 +48,22 @@ const { openLap, openProfile } = useAppModals()
 const scroller = ref<HTMLElement | null>(null)
 const itemList = ref<InstanceType<typeof ItemList> | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
-const loading = ref(false)
 const loadError = ref<string | null>(null)
 const saving = ref(false)
 const busy = ref(false)
 
 const routeLapId = computed(() => (route.name === 'lap-edit' ? Number(route.params.lapId) : null))
+/**
+ * FIX-M0005-22: the screen is remounted for every lap, but the editor store still holds the lap that was open
+ * before. Start in the loading state, so the first frame never shows that lap's title or items.
+ */
+const loading = ref(!(routeLapId.value !== null && editor.lapId === routeLapId.value && editor.keepOnNextMount))
 const userId = computed(() => auth.user?.id ?? 0)
 const published = computed(() => editor.visibility === 'PUBLISHED')
 const hasItems = computed(() => editor.items.length > 0)
 const sidebarHidden = computed(() => (sidebar ? !sidebar.isVisible() : false))
 const statusText = computed(() => {
+  if (loading.value) return 'Loading…'
   if (saving.value) return 'Saving…'
   if (editor.dirty) return 'Unsaved changes'
   return editor.isNew ? 'Not saved yet' : 'Saved'
@@ -73,12 +78,14 @@ async function load() {
   const id = routeLapId.value
   if (id === null) {
     editor.startNew()
+    loading.value = false
     await offerRestore()
     return
   }
   // Just saved a new lap and moved to its address: keep the editor as it is (selection, undo).
   if (editor.lapId === id && editor.keepOnNextMount) {
     editor.keepOnNextMount = false
+    loading.value = false
     return
   }
   loading.value = true
@@ -110,7 +117,7 @@ async function offerRestore() {
     return
   }
   const choice = await dialog.choose(
-    'Your last changes to this lap were not saved. Do you want to restore them?',
+    'Your last changes to this lap were not saved.\nDo you want to restore them?',
     [
       { label: 'Discard', value: 'discard', variant: 'secondary' },
       { label: 'Restore', value: 'restore', variant: 'primary' },
@@ -598,10 +605,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="scroller" class="editor-screen" @click="onBackgroundClick">
+    <div v-if="loading" class="load-bar" role="progressbar" aria-label="Loading lap" />
     <div class="editor" :class="{ 'with-toggle': sidebarHidden }">
       <header class="header">
         <!-- FIX-M0005-11: who can see it sits small above the title; the work buttons stay below it. -->
-        <div class="meta-row">
+        <div class="meta-row" :class="{ hidden: loading }">
           <button
             type="button"
             class="btn btn-sm visibility"
@@ -622,7 +630,12 @@ onBeforeUnmount(() => {
             </span>
           </Transition>
         </div>
+        <!-- FIX-M0005-22: a moving "…" stands in for the title until the lap has arrived. -->
+        <p v-if="loading" class="title-loading" role="status">
+          Loading<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+        </p>
         <input
+          v-else
           :value="editor.title"
           class="title-input"
           :maxlength="TITLE_MAX"
@@ -635,7 +648,7 @@ onBeforeUnmount(() => {
           @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
         />
         <!-- FIX-C0002-01: where a downloaded lap came from, as C0002 shows it (C0002-07). -->
-        <p v-if="editor.source" class="source">
+        <p v-if="editor.source && !loading" class="source">
           <AppIcon name="copy" :size="14" />
           <template v-if="editor.source.available">
             Based on
@@ -682,13 +695,12 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <div class="toolbar">
-        <button type="button" class="btn btn-secondary add" :disabled="loading" @click="addItem">
-          <AppIcon name="plus" :size="16" /> Add item
-        </button>
+      <!-- FIX-M0005-12: Import and the help marks stay here; only Add item and the count follow the scroll. -->
+      <div class="tools">
         <button type="button" class="btn btn-ghost" :disabled="loading" @click="chooseFile">
           <AppIcon name="upload" :size="16" /> Import from Excel
         </button>
+        <HelpPopover topic="excel" />
         <input
           ref="fileInput"
           type="file"
@@ -698,8 +710,13 @@ onBeforeUnmount(() => {
           aria-hidden="true"
           @change="onFileChosen"
         />
-        <HelpPopover />
-        <span class="count" :class="{ full: editor.isFull }">{{ editor.items.length }} / {{ MAX_ITEMS }}</span>
+        <span class="tools-end"><HelpPopover topic="shortcuts" /></span>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="btn btn-secondary add" :disabled="loading" @click="addItem">
+          <AppIcon name="plus" :size="16" /> Add item
+        </button>
+        <span v-if="!loading" class="count" :class="{ full: editor.isFull }">{{ editor.items.length }} / {{ MAX_ITEMS }}</span>
       </div>
 
       <div v-if="loading" class="skeletons" aria-busy="true">
@@ -725,7 +742,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-        <ItemList v-else ref="itemList" :scroller="scroller" />
+        <ItemList v-else ref="itemList" :scroller="scroller" @too-many="dialog.alert(TOO_MANY_ITEMS_MESSAGE)" />
       </template>
     </div>
   </div>
@@ -788,6 +805,64 @@ onBeforeUnmount(() => {
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.02em;
   line-height: var(--line-height-tight);
+}
+/* FIX-M0005-22 */
+.title-loading {
+  margin: 0;
+  padding: var(--space-1) 0;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--line-height-tight);
+  color: var(--color-gray-300);
+}
+.dots span {
+  animation: dot-blink 1.2s infinite both;
+}
+.dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes dot-blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.load-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 3px;
+  margin-bottom: -3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+.load-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: 2px;
+  background: var(--color-primary);
+  animation: load-slide 1s var(--ease-standard) infinite;
+}
+@keyframes load-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.meta-row.hidden {
+  visibility: hidden;
 }
 .title-input::placeholder {
   color: var(--color-gray-300);
@@ -895,10 +970,23 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: var(--space-6) 0 var(--space-4);
+  margin: 0 0 var(--space-4);
   padding: var(--space-2) 0;
   background: color-mix(in srgb, var(--color-bg) 88%, transparent);
   backdrop-filter: blur(6px);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-6);
+}
+.tools .btn {
+  height: 36px;
+  white-space: nowrap;
+}
+.tools-end {
+  margin-left: auto;
 }
 .toolbar .btn {
   height: 36px;

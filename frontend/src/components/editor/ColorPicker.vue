@@ -80,8 +80,8 @@ onBeforeUnmount(() => {
       :aria-expanded="open"
       @click="open = !open"
     >
-      <span class="swatch" :style="{ background: modelValue ?? fallback }" :class="{ unset: !modelValue }" />
-      <slot />
+      <!-- FIX-M0005-18: a plain swatch of the color in use; "default" no longer gets a diagonal stroke. -->
+      <span class="swatch" :style="{ background: modelValue ?? fallback }" />
     </button>
     <Transition name="pop">
       <div v-if="open" ref="panel" class="panel" :class="{ up: flipUp }" role="dialog" :aria-label="label">
@@ -147,9 +147,6 @@ onBeforeUnmount(() => {
   height: 18px;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
-}
-.swatch.unset {
-  background-image: linear-gradient(135deg, transparent 45%, var(--color-gray-300) 45%, var(--color-gray-300) 55%, transparent 55%) !important;
 }
 .panel {
   position: absolute;
