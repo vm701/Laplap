@@ -303,6 +303,8 @@ test("C0002-01 C0002-03 C0002-04 C0002-05 someone else's published lap: layout, 
     version: cur.version,
     items: [...cur.items, item('New one')],
   })
+  // FIX-M0005-09: the change reaches others when the author re-publishes it.
+  await a.call('POST', `/api/laps/${lap.id}/republish`)
   await page.keyboard.press('Escape')
   await openCommunityRow(page, lap.title)
   const again = topDialog(page).getByRole('button', { name: 'Download again (updated)' })

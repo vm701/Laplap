@@ -88,7 +88,7 @@ network failures become `status: 0, code: "NETWORK_ERROR"`.
 
 - Usernames: 4–20 of `a-z 0-9 _`, unique case-insensitively. Passwords: 8–64 visible ASCII characters with an
   uppercase letter, a lowercase letter, a number and a symbol.
-- `securityCode` ignores case, spaces and hyphens.
+- `securityCode` must have the shape `XXX-XXXX-XXXXX-XXXXX` (letters in either case); anything else is `400 VALIDATION_FAILED` on `securityCode` and does not count as a failed attempt (FIX-M0004-01).
 - Rate limits per client IP: sign-in 10/min, username check 30/min, sign-up 10/h, security code 30/min, reset 20/h.
 
 ## Laps (M0005, SB-04/05, P0002)

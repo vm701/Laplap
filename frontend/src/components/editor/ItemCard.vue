@@ -113,6 +113,7 @@ defineExpose({ focusContent, autosize })
       class="content"
       :value="item.content"
       rows="1"
+      :maxlength="MAX_CONTENT"
       placeholder="What do you need to do?"
       :aria-label="`Item ${label} content`"
       @input="onContentInput"
@@ -279,7 +280,8 @@ defineExpose({ focusContent, autosize })
 }
 .content:focus {
   outline: none;
-  border-color: var(--color-primary);
+  border-color: var(--color-focus-border);
+  box-shadow: var(--shadow-focus-field);
   background: color-mix(in srgb, var(--color-surface) 60%, transparent);
 }
 .controls {

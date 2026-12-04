@@ -204,6 +204,7 @@ onMounted(() => void list.reset())
         v-model="draft"
         class="input"
         rows="2"
+        :maxlength="MAX"
         :placeholder="replyTo ? `Reply to @${replyTo.author.username}` : 'Add a comment'"
         aria-label="Comment"
         :disabled="posting"

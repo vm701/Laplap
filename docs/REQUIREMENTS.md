@@ -243,7 +243,7 @@ C0003 ─ 게시된 랩 → C0002
 
 ### M0004 비밀번호 재설정
 
-- **M0004-01 (MUST)** Username, Security code, 새 Password, Confirm password 입력과 Reset 버튼. '변경'이 아니라 '재설정'이다(기존 비밀번호를 묻지 않는다).
+- **M0004-01 (MUST)** Username, Security code, 새 Password, Confirm password 입력과 Reset 버튼. '변경'이 아니라 '재설정'이다(기존 비밀번호를 묻지 않는다). **(변경, FIX-M0004-01)** Security code 칸에는 코드 형식(M0003-04)에 맞는 문자만 들어가고, 대문자 변환과 `-` 삽입은 자동이다. 서버도 형식을 검사한다.
 - **M0004-02 (MUST)** 아이디와 보안 코드가 맞으면 비밀번호를 바꾸고, 해당 사용자의 기존 세션을 모두 끊은 뒤 M0002로 이동해 성공 토스트를 띄운다.
 - **M0004-03 (MUST)** 실패하면 통합 오류 메시지. 실패 횟수 제한(SEC-04).
 - **M0004-04 (MUST)** 보안 코드를 잃어버린 사용자를 위해 "Lost your security code? Contact [leeinsungdev@gmail.com](mailto:leeinsungdev@gmail.com)" 안내를 표시한다. 이메일 주소는 나중에 바꿀 수 있게 설정값으로 둔다.

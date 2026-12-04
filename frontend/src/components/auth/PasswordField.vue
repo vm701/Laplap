@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { PASSWORD_MAX } from '@/utils/validation'
 
 /** Password input with a show/hide toggle (M0002-01). */
 const props = withDefaults(
@@ -37,6 +38,7 @@ const type = computed(() => (visible.value || masked.value ? 'text' : 'password'
         class="input"
         :class="{ masked: masked && !visible }"
         :type="type"
+        :maxlength="PASSWORD_MAX"
         :name="masked ? `${props.id}-secret` : undefined"
         :autocomplete="masked ? 'off' : props.autocomplete"
         :data-1p-ignore="masked ? '' : undefined"

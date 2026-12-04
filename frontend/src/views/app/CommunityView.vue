@@ -101,7 +101,7 @@ onMounted(() => void list.reset())
           <span>Title</span>
           <span class="with-icon">
             <AppIcon name="search" :size="16" />
-            <input v-model="form.title" class="input" type="search" placeholder="Search by title" />
+            <input v-model="form.title" class="input" type="search" placeholder="Search by title" maxlength="100" />
           </span>
         </label>
         <label class="field">
@@ -111,6 +111,7 @@ onMounted(() => void list.reset())
             class="input"
             type="search"
             placeholder="username"
+            maxlength="20"
             autocapitalize="off"
             spellcheck="false"
           />

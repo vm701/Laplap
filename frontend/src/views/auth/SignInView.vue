@@ -6,6 +6,7 @@ import PasswordField from '@/components/auth/PasswordField.vue'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/utils/api'
 import { HOME_AFTER_SIGN_IN, safeRedirect } from '@/utils/redirect'
+import { USERNAME_MAX } from '@/utils/validation'
 
 /** M0002 Sign in. */
 const auth = useAuthStore()
@@ -53,6 +54,7 @@ async function submit() {
           v-model="username"
           class="input"
           autocomplete="username"
+          :maxlength="USERNAME_MAX"
           autocapitalize="off"
           spellcheck="false"
           autofocus
