@@ -38,6 +38,7 @@ public enum ErrorCode {
 	// --- M3 lap editor ---
 	/** DB-05: optimistic lock on lap save; the editor offers to reload. */
 	LAP_VERSION_CONFLICT(HttpStatus.CONFLICT, "This lap was changed elsewhere. Reload?"),
+	LAP_NOT_PUBLISHED(HttpStatus.CONFLICT, "This lap is not published."),
 	/** 5.5: at most 100 items per lap, sub-items included. */
 	LAP_TOO_MANY_ITEMS(HttpStatus.BAD_REQUEST, "A lap can have up to 100 items."),
 

@@ -3,6 +3,8 @@ package dev.laplap.lap;
 import java.time.Instant;
 import java.util.List;
 
+import dev.laplap.community.CommunityDtos.SourceView;
+
 /** Request and response bodies of {@code /api/laps/**} (shapes documented in docs/API.md). */
 public final class LapDtos {
 
@@ -34,14 +36,20 @@ public final class LapDtos {
 
 	}
 
+	/**
+	 * The owner's working copy. {@code source}: where a downloaded lap came from, as C0002 shows it (C0002-07,
+	 * FIX-C0002-01). {@code hasUnpublishedChanges}: the lap is published and saved changes are not in
+	 * the published copy yet (FIX-M0005-09).
+	 */
 	public record LapView(long id, String title, Visibility visibility, Instant publishedAt, Instant contentUpdatedAt,
 			Instant createdAt, Instant updatedAt, int version, int likeCount, int commentCount, int downloadCount,
-			Long sourceLapId, List<ItemView> items) {
+			Long sourceLapId, SourceView source, boolean hasUnpublishedChanges, List<ItemView> items) {
 
-		static LapView of(LapRow lap, List<LapItemRow> items) {
+		static LapView of(LapRow lap, SourceView source, List<LapItemRow> items) {
 			return new LapView(lap.id(), lap.title(), lap.visibility(), lap.publishedAt(), lap.contentUpdatedAt(),
 					lap.createdAt(), lap.updatedAt(), lap.version(), lap.likeCount(), lap.commentCount(),
-					lap.downloadCount(), lap.sourceLapId(), items.stream().map(ItemView::of).toList());
+					lap.downloadCount(), lap.sourceLapId(), source, lap.hasUnpublishedChanges(),
+					items.stream().map(ItemView::of).toList());
 		}
 
 	}

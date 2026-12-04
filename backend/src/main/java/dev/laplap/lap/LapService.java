@@ -20,6 +20,7 @@ import dev.laplap.common.web.Cursor;
 import dev.laplap.common.web.PageResponse;
 import dev.laplap.common.web.RankCursor;
 import dev.laplap.common.web.SqlLike;
+import dev.laplap.community.CommunityService;
 import dev.laplap.lap.LapDtos.LapSummary;
 import dev.laplap.lap.LapDtos.LapView;
 import dev.laplap.lap.LapDtos.LapWriteRequest;
@@ -42,9 +43,12 @@ public class LapService {
 
 	private final NotificationService notifications;
 
-	LapService(LapMapper laps, NotificationService notifications) {
+	private final CommunityService community;
+
+	LapService(LapMapper laps, NotificationService notifications, CommunityService community) {
 		this.laps = laps;
 		this.notifications = notifications;
+		this.community = community;
 	}
 
 	@Transactional
@@ -63,7 +67,7 @@ public class LapService {
 	@Transactional(readOnly = true)
 	public LapView get(long userId, long id) {
 		LapRow lap = laps.findOwned(id, userId).orElseThrow(ApiException::notFound);
-		return LapView.of(lap, laps.findItems(id));
+		return view(lap);
 	}
 
 	/**
@@ -102,7 +106,7 @@ public class LapService {
 		boolean changed = !current.title().equals(next.title()) || !inserts.isEmpty() || !updates.isEmpty()
 				|| !removed.isEmpty();
 		if (!changed) {
-			return LapView.of(current, laps.findItems(id));
+			return view(current);
 		}
 		// Soft-delete first: a removed key may come back later in the same list only as an insert.
 		if (!removed.isEmpty()) {
@@ -112,11 +116,8 @@ public class LapService {
 		if (!inserts.isEmpty()) {
 			laps.upsertItems(inserts);
 		}
+		// FIX-M0005-09: only the working copy changes; others keep seeing the published copy until a re-publish.
 		laps.updateLap(id, next.title(), true);
-		if (current.visibility() == Visibility.PUBLISHED) {
-			// T0004-02: followers hear about content changes of a published lap (at most hourly).
-			notifications.updated(userId, id);
-		}
 		return get(userId, id);
 	}
 
@@ -129,11 +130,57 @@ public class LapService {
 		LapRow before = laps.findOwnedForUpdate(id, userId).orElseThrow(ApiException::notFound);
 		laps.updateVisibility(id, visibility);
 		if (before.visibility() != Visibility.PUBLISHED && visibility == Visibility.PUBLISHED) {
+			// FIX-M0005-09: publishing shows the saved content as it is now.
+			copyToPublished(before);
 			// M0005-05: "your followers will be notified" (FOLLOWEE_PUBLISHED, once per lap and follower).
 			notifications.published(userId, id);
 		}
 		LapRow lap = laps.findOwned(id, userId).orElseThrow(ApiException::notFound);
 		return new VisibilityResponse(lap.visibility(), lap.publishedAt());
+	}
+
+	/**
+	 * FIX-M0005-09: the separate trigger that shows saved changes of a published lap to everyone else. Likes,
+	 * comments and downloads stay (same lap id). Followers get {@code FOLLOWEE_UPDATED} (at most hourly, T0004-03)
+	 * when the content they see really changed. A lap that is not published is refused with 409.
+	 */
+	@Transactional
+	public LapView republish(long userId, long id) {
+		LapRow lap = laps.findOwnedForUpdate(id, userId).orElseThrow(ApiException::notFound);
+		if (lap.visibility() != Visibility.PUBLISHED) {
+			throw new ApiException(ErrorCode.LAP_NOT_PUBLISHED);
+		}
+		if (lap.hasUnpublishedChanges() && copyToPublished(lap)) {
+			notifications.updated(userId, id);
+		}
+		return get(userId, id);
+	}
+
+	/** Copies the working title and items over the published copy; true when what others see changed. */
+	private boolean copyToPublished(LapRow lap) {
+		long id = lap.id();
+		List<LapItemRow> working = laps.findItems(id);
+		boolean itemsChanged = !sameItems(working, laps.findPublishedItems(id));
+		if (itemsChanged) {
+			laps.softDeletePublishedItems(id);
+			if (!working.isEmpty()) {
+				laps.upsertPublishedItems(working);
+			}
+		}
+		laps.updatePublishedCopy(id, itemsChanged);
+		return itemsChanged || !lap.title().equals(lap.publishedTitle());
+	}
+
+	private static boolean sameItems(List<LapItemRow> a, List<LapItemRow> b) {
+		if (a.size() != b.size()) {
+			return false;
+		}
+		for (int i = 0; i < a.size(); i++) {
+			if (!a.get(i).itemKey().equals(b.get(i).itemKey()) || !a.get(i).sameAs(b.get(i))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -144,6 +191,7 @@ public class LapService {
 	public void delete(long userId, long id) {
 		laps.findOwnedForUpdate(id, userId).orElseThrow(ApiException::notFound);
 		laps.softDeleteAllItems(id);
+		laps.softDeleteAllPublishedItems(id);
 		laps.softDeletePlayHistoryItems(id);
 		laps.softDeletePlayHistories(id);
 		laps.softDeleteComments(id);
@@ -186,6 +234,10 @@ public class LapService {
 		LapSearch search = new LapSearch(userId, titleLike, from, to, visibility, order, null,
 				cursor == null ? null : cursor.at(), cursor == null ? null : cursor.id(), limit + 1);
 		return PageResponse.of(laps.search(search), limit, l -> new Cursor(l.createdAt(), l.id()), LapSummary::of);
+	}
+
+	private LapView view(LapRow lap) {
+		return LapView.of(lap, community.source(lap.sourceLapId()), laps.findItems(lap.id()));
 	}
 
 	private static LapItemRow withLapId(LapItemRow i, long lapId) {

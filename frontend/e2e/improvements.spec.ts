@@ -2,11 +2,23 @@
 // No screenshots or traces: screenshots are taken only when the user asks for verification.
 import type { Page } from '@playwright/test'
 import { expect, signInUi, test } from './support/fixtures.ts'
+import { runAccounts, type RunAccount } from './support/accounts.ts'
+import { clearRateLimits } from './support/local.ts'
 
 test.use({ screenshot: 'off', trace: 'off' })
 
 const dialogs = (page: Page) => page.locator('[role="dialog"][aria-modal="true"]')
 const modalQuery = (page: Page) => new URL(page.url()).searchParams.get('m')
+
+/** State-changing checks use this run's own accounts, never the seed. */
+async function signInAs(page: Page, account: RunAccount) {
+  clearRateLimits()
+  await page.goto('/signin')
+  await page.getByLabel('Username').fill(account.username)
+  await page.getByLabel('Password', { exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL(/\/app\//)
+}
 
 test.describe('FIX-T0002-01 / FIX-T0003-01 profile ↔ published lap', () => {
   test('going back and forth keeps the stack depth and the URL length', async ({ page }) => {
@@ -48,5 +60,47 @@ test.describe('FIX-T0002-01 / FIX-T0003-01 profile ↔ published lap', () => {
       await expect(dialogs(page)).toHaveCount(1)
     }
     expect(modalQuery(page)).toBe('user.sd_star')
+  })
+})
+
+test.describe('FIX-M0005-09 / FIX-M0005-11 editor toolbar and re-publish', () => {
+  test('buttons stay put while typing; saving a published lap waits for "Update published"', async ({ page }) => {
+    const { editor } = await runAccounts('imp', ['editor'] as const)
+    await signInAs(page, editor)
+    await page.goto('/app/laps/new')
+    const title = page.getByPlaceholder('Make your own laps')
+    await expect(title).toHaveAttribute('spellcheck', 'false')
+    await expect(page.getByText('Make your own laps.')).toHaveCount(0)
+
+    // FIX-M0005-05: typing a title does not move Save / Play!.
+    const save = page.getByRole('button', { name: 'Save', exact: true })
+    await page.waitForTimeout(800) // let the page's enter transition finish
+    const before = await save.boundingBox()
+    await title.fill('Republish check')
+    const after = await save.boundingBox()
+    expect(after?.y).toBe(before?.y)
+
+    // FIX-M0005-10: the disabled History button has no "not allowed" cursor.
+    const history = page.getByRole('button', { name: 'History' })
+    await expect(history).toBeDisabled()
+    expect(await history.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('not-allowed')
+
+    await page.getByRole('button', { name: 'Add item' }).first().click()
+    await page.getByPlaceholder('What do you need to do?').first().fill('First version')
+    await save.click()
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+    await page.getByRole('button', { name: /Private — click to publish/ }).click()
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByRole('button', { name: /Published — click to make private/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Update published' })).toHaveCount(0)
+
+    await page.getByPlaceholder('What do you need to do?').first().fill('Second version')
+    await save.click()
+    const update = page.getByRole('button', { name: 'Update published' })
+    await expect(update).toBeVisible()
+    await update.click()
+    await page.getByRole('button', { name: 'Update', exact: true }).click()
+    await expect(page.getByText('The Community now shows your latest version.')).toBeVisible()
+    await expect(update).toHaveCount(0)
   })
 })

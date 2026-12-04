@@ -193,7 +193,7 @@ test('TEST-04 sign up → write a lap → Play → history → publish → anoth
 
   // Write a lap: two items (00:00:00 = no limit; marked by hand in Play).
   const title = `Journey ${username}`
-  await page.getByPlaceholder('Type Title').fill(title)
+  await page.getByPlaceholder('Make your own laps').fill(title)
   for (const [i, text] of ['Warm up', 'Main'].entries()) {
     await page.getByRole('button', { name: 'Add item' }).first().click()
     const card = page.locator('textarea').nth(i)

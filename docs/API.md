@@ -101,7 +101,10 @@ on every endpoint (SEC-10, DEL-01).
 // Lap
 { "id": 7, "title": "Interview prep", "visibility": "PRIVATE", "publishedAt": null,
   "contentUpdatedAt": "…", "createdAt": "…", "updatedAt": "…", "version": 3,
-  "likeCount": 0, "commentCount": 0, "downloadCount": 0, "sourceLapId": null, "items": [Item] }
+  "likeCount": 0, "commentCount": 0, "downloadCount": 0, "sourceLapId": null,
+  "source": null,                    // a copy: { available, lapId, title, username } as in LapDetail (FIX-C0002-01)
+  "hasUnpublishedChanges": false,    // published and saved changes not re-published yet (FIX-M0005-09)
+  "items": [Item] }
 
 // LapSummary (lists)
 { "id": 7, "title": "…", "visibility": "PUBLISHED", "createdAt": "…", "publishedAt": "…",
@@ -116,13 +119,24 @@ on every endpoint (SEC-10, DEL-01).
 | `GET /api/laps/{id}` | — | `200 Lap` | 404 |
 | `PUT /api/laps/{id}` | `{ title, version, items: [Item] }` — the whole lap | `200 Lap` | 400, 404, 409 `LAP_VERSION_CONFLICT` |
 | `PATCH /api/laps/{id}/visibility` | `{ "visibility": "PUBLISHED" }` | `200 { visibility, publishedAt }` | 400, 404 |
+| `POST /api/laps/{id}/republish` | — | `200 Lap` | 404, 409 `LAP_NOT_PUBLISHED` |
 | `DELETE /api/laps/{id}` | — | `204` | 404 |
+
+Published copy (FIX-M0005-09):
+- A lap is the owner's **working copy**; a published lap also has a **published copy** (title + items) that everyone
+  else sees: community list and search, detail (C0002, the owner's view too), downloads, "Based on" and
+  notification titles. Saving changes only the working copy.
+- `PRIVATE → PUBLISHED` and `POST …/republish` copy the working copy over the published copy. The lap id stays, so
+  likes, comments and downloads stay. Re-publishing sends `FOLLOWEE_UPDATED` (at most hourly) only when what others
+  see changed; with nothing new it does nothing.
+- A private lap (C0001, owner only) shows the working copy.
 
 Save rules (M0005-23, DB-05):
 - Items are matched by `key` (client UUID): new keys are inserted, changed items updated, missing items soft-deleted;
   unchanged items are not written. A key deleted earlier in the same lap may come back (its row is reactivated).
 - `version` must equal the stored version, otherwise `409`. A save that changes nothing keeps the version;
-  any change increments it and moves `contentUpdatedAt`. Visibility changes never touch `version`.
+  any change increments it and moves `contentUpdatedAt`. Visibility changes never touch `version`. Saving a
+  published lap sets `hasUnpublishedChanges` and does not notify anyone.
 - Title: blank → `New Lap`, at most 100 characters. Items: at most 100; `content` ≤ 500 characters;
   `durationSec` 0–359999 (99:59:59); colors `#RRGGBB` (stored upper-case) or `null`; a sub-item's `parentKey`
   must be the top-level item right above it, and sub-items cannot have sub-items (depth ≤ 2).
@@ -204,10 +218,10 @@ Rules:
   with the other fields `null`.
 - Like: idempotent; the counter moves only when the like really changed. A like is one row per user and lap
   that is reactivated, never duplicated (DB-04).
-- Download (C0002-05): copies title, items and colors into a new `PRIVATE` lap of the caller with
+- Download (C0002-05): copies the published title, items and colors into a new `PRIVATE` lap of the caller with
   `sourceLapId` set and new item keys. `downloadCount` grows only on the caller's first download of that lap.
-  `state` is `DOWNLOAD` when no live copy exists, `DOWNLOAD_AGAIN` when the title or items changed after the
-  newest **live** copy was made, otherwise `DOWNLOADED` (and `POST` answers 409). Download records stay when a copy
+  `state` is `DOWNLOAD` when no live copy exists, `DOWNLOAD_AGAIN` when the **published** title or items changed
+  (by a re-publish) after the newest **live** copy was made, otherwise `DOWNLOADED` (and `POST` answers 409). Download records stay when a copy
   is deleted, so deleting copies never counts a download twice; but once the newest copy is deleted, the next
   newest live copy is the one compared.
 

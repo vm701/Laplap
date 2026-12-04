@@ -83,15 +83,18 @@ public class CommunityService {
 			DownloadStats stats = community.downloadStats(id, viewerId);
 			download = new DownloadView(DownloadState.of(stats, lap.contentUpdatedAt()), stats.latestLiveCopyId());
 		}
-		List<ItemView> items = laps.findItems(id).stream().map(ItemView::of).toList();
+		List<ItemView> items = visibleItems(lap).stream().map(ItemView::of).toList();
 		return new LapDetail(lap.id(), lap.title(), lap.visibility(), lap.publishedAt(), lap.createdAt(),
 				lap.contentUpdatedAt(), UserRef.of(author.username(), author.profileImageKey()), mine,
 				lap.likeCount(), lap.commentCount(), lap.downloadCount(), !mine && community.isLiked(id, viewerId),
 				download, source(lap.sourceLapId()), items);
 	}
 
-	/** C0002-07: only the original right above; nothing to link to once it is deleted or private. */
-	private SourceView source(Long sourceLapId) {
+	/**
+	 * C0002-07: only the original right above; nothing to link to once it is deleted or private. Also shown in
+	 * the editor (FIX-C0002-01).
+	 */
+	public SourceView source(Long sourceLapId) {
 		if (sourceLapId == null) {
 			return null;
 		}
@@ -142,7 +145,7 @@ public class CommunityService {
 		NewLap copy = new NewLap(userId, source.title(), id);
 		laps.insertLap(copy);
 		long copyId = copy.getId();
-		List<LapItemRow> items = copyItems(laps.findItems(id), copyId);
+		List<LapItemRow> items = copyItems(visibleItems(source), copyId);
 		if (!items.isEmpty()) {
 			laps.upsertItems(items);
 		}
@@ -154,6 +157,14 @@ public class CommunityService {
 			count++;
 		}
 		return new DownloadResponse(copyId, count, DownloadState.DOWNLOADED);
+	}
+
+	/**
+	 * FIX-M0005-09: a published lap shows its published copy to everyone, the owner included (C0002 shows what
+	 * others see); a private lap (C0001, owner only) shows the working copy.
+	 */
+	private List<LapItemRow> visibleItems(LapRow lap) {
+		return lap.visibility() == Visibility.PUBLISHED ? laps.findPublishedItems(lap.id()) : laps.findItems(lap.id());
 	}
 
 	/** New keys for the copy, with each sub-item pointing at its parent's new key. */

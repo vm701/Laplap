@@ -24,8 +24,8 @@ import dev.laplap.TestcontainersConfiguration;
 @Transactional
 class SchemaConventionsTest {
 
-	private static final List<String> EXPECTED_TABLES = List.of("users", "laps", "lap_items", "play_histories",
-			"play_history_items", "comments", "lap_likes", "lap_downloads", "follows", "notifications");
+	private static final List<String> EXPECTED_TABLES = List.of("users", "laps", "lap_items", "lap_published_items",
+			"play_histories", "play_history_items", "comments", "lap_likes", "lap_downloads", "follows", "notifications");
 
 	@Autowired
 	JdbcTemplate jdbc;
