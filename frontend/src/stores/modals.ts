@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { markRaw, ref, type Component } from 'vue'
-import type { ModalRoute } from '@/lib/modalRoute'
+import { MAX_ROUTED_MODALS, sameRoute, type ModalRoute } from '@/lib/modalRoute'
 
 /**
  * Programmatic modal stack (COM-06). Screens such as P0001, T0001 or C0002 are opened with
@@ -23,6 +23,7 @@ export interface ModalEntry {
   /** false while the leave animation runs, then the entry is removed. */
   open: boolean
   resolve: (result: unknown) => void
+  result: Promise<unknown>
 }
 
 export interface OpenedModal<T = unknown> {
@@ -44,8 +45,46 @@ export const useModalStore = defineStore('modals', () => {
     const id = nextId++
     let resolve!: (result: unknown) => void
     const result = new Promise<T | undefined>((r) => (resolve = r as (value: unknown) => void))
-    entries.value.push({ id, component: markRaw(component), props, options, open: true, resolve })
+    entries.value.push({ id, component: markRaw(component), props, options, open: true, resolve, result })
     return { id, result }
+  }
+
+  /**
+   * FIX-T0002-01 / FIX-T0003-01: opens a profile or lap modal without letting the stack repeat itself.
+   * - The same screen is already open somewhere in the stack (same `kind.value`; my profile on any tab) → go back
+   *   to it: everything above it closes, and my profile switches to the asked tab. Profile → lap → profile → lap
+   *   therefore never grows the stack or the URL.
+   * - Otherwise it opens on top; at `MAX_ROUTED_MODALS` routed modals the top one is replaced instead.
+   */
+  function openRouted<T = unknown>(
+    component: Component,
+    props: Record<string, unknown>,
+    options: ModalOptions & { route: ModalRoute },
+  ): OpenedModal<T> {
+    const want = options.route
+    const live = entries.value.filter((e) => e.open)
+    const routed = live.filter((e) => e.options.route)
+    const existing = routed.find((e) => {
+      const route = e.options.route as ModalRoute
+      return want.kind === 'me' ? route.kind === 'me' : sameRoute(route, want)
+    })
+    if (existing) {
+      closeAbove(live, existing)
+      if (want.kind === 'me') setRoute(existing.id, want)
+      return { id: existing.id, result: existing.result as Promise<T | undefined> }
+    }
+    if (routed.length >= MAX_ROUTED_MODALS) {
+      const top = routed[routed.length - 1] as ModalEntry
+      closeAbove(live, top)
+      close(top.id)
+    }
+    return open<T>(component, props, options)
+  }
+
+  /** Closes, top first, every open modal stacked above `entry`. */
+  function closeAbove(live: ModalEntry[], entry: ModalEntry) {
+    const above = live.slice(live.indexOf(entry) + 1)
+    for (const e of above.reverse()) close(e.id)
   }
 
   /** Starts closing a modal. It is removed after its leave animation (see `remove`). */
@@ -95,5 +134,5 @@ export const useModalStore = defineStore('modals', () => {
     if (index !== -1) entries.value.splice(index, 1)
   }
 
-  return { entries, leaving, open, close, closeTop, closeAll, closeAllAndGo, setRoute, setTitle, remove }
+  return { entries, leaving, open, openRouted, close, closeTop, closeAll, closeAllAndGo, setRoute, setTitle, remove }
 })

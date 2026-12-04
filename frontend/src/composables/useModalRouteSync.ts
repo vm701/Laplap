@@ -10,7 +10,10 @@ import {
 } from '@/lib/modalRoute'
 import { useModalStore } from '@/stores/modals'
 
-/** Marks history entries created by opening a modal, so closing it can go back over exactly that entry. */
+/**
+ * Marks history entries created by opening a modal with how many such pushes in a row led there, so closing
+ * modals can go back over exactly those entries. (Older entries carry `true`, which counts as one.)
+ */
 const PUSHED = 'laplapModal'
 
 /**
@@ -42,23 +45,26 @@ export function useModalRouteSync(open: (route: ModalRoute) => void) {
     return query
   }
 
-  function pushedHere(): boolean {
-    return window.history.state?.[PUSHED] === true
+  function pushedDepth(): number {
+    const mark: unknown = window.history.state?.[PUSHED]
+    if (mark === true) return 1
+    return typeof mark === 'number' && mark > 0 ? mark : 0
   }
 
   function syncUrl() {
     timer = null
     if (navigating || modals.leaving) return
     const want = storeRoutes()
-    switch (urlChange(urlRoutes(), want, pushedHere())) {
+    const change = urlChange(urlRoutes(), want, pushedDepth())
+    switch (change.action) {
       case 'push':
-        void router.push({ query: queryWith(want), state: { [PUSHED]: true } })
+        void router.push({ query: queryWith(want), state: { [PUSHED]: pushedDepth() + 1 } })
         break
       case 'back':
-        router.back()
+        router.go(-change.steps)
         break
       case 'replace':
-        void router.replace({ query: queryWith(want), state: { [PUSHED]: pushedHere() } })
+        void router.replace({ query: queryWith(want), state: { [PUSHED]: pushedDepth() } })
         break
       default:
         break

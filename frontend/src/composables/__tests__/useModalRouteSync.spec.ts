@@ -10,7 +10,7 @@ import { useModalStore } from '@/stores/modals'
 const Dummy = () => h('div')
 
 function openRoute(route: ModalRoute) {
-  useModalStore().open(Dummy, {}, { title: `${route.kind} ${route.value}`, route })
+  useModalStore().openRouted(Dummy, {}, { title: `${route.kind} ${route.value}`, route })
 }
 
 const tick = async () => {
@@ -63,7 +63,7 @@ describe('modals in the URL (COM-06)', () => {
     const { router, wrapper } = await setup()
     unmount = () => wrapper.unmount()
     const push = vi.spyOn(router, 'push')
-    const backSpy = vi.spyOn(router, 'back')
+    const goSpy = vi.spyOn(router, 'go')
     openRoute({ kind: 'lap', value: '7' })
     await urlIs(router, 'lap.7')
     expect(router.currentRoute.value.path).toBe('/app/laps/new')
@@ -74,8 +74,45 @@ describe('modals in the URL (COM-06)', () => {
 
     useModalStore().closeTop()
     await urlIs(router, 'lap.7')
-    expect(backSpy).toHaveBeenCalledTimes(1)
+    expect(goSpy).toHaveBeenCalledWith(-1)
     expect(titles()).toEqual(['lap 7'])
+  })
+
+  it('profile ↔ lap back and forth never grows the stack, the URL or the history (FIX-T0002-01)', async () => {
+    const { router, wrapper } = await setup()
+    unmount = () => wrapper.unmount()
+    openRoute({ kind: 'me', value: 'following' })
+    await urlIs(router, 'me.following')
+    openRoute({ kind: 'user', value: 'sd_star' })
+    await urlIs(router, 'me.following~user.sd_star')
+    const historyLength = window.history.length
+    for (let i = 0; i < 4; i++) {
+      openRoute({ kind: 'lap', value: '34' })
+      await urlIs(router, 'me.following~user.sd_star~lap.34')
+      openRoute({ kind: 'user', value: 'sd_star' })
+      await urlIs(router, 'me.following~user.sd_star')
+    }
+    expect(titles()).toEqual(['me following', 'user sd_star'])
+    // Going back to the profile went back over the lap's entry instead of adding new ones.
+    expect(window.history.length).toBeLessThanOrEqual(historyLength + 1)
+    // Back and ESC still walk the stack naturally.
+    router.back()
+    await urlIs(router, 'me.following')
+    expect(titles()).toEqual(['me following'])
+    useModalStore().closeTop()
+    await urlIs(router, undefined)
+  })
+
+  it('opening my profile again returns to it on the asked tab', async () => {
+    const { router, wrapper } = await setup()
+    unmount = () => wrapper.unmount()
+    openRoute({ kind: 'me', value: 'followers' })
+    await urlIs(router, 'me.followers')
+    openRoute({ kind: 'user', value: 'alice' })
+    await urlIs(router, 'me.followers~user.alice')
+    openRoute({ kind: 'me', value: 'laps' })
+    await urlIs(router, 'me.laps')
+    expect(titles()).toEqual(['me followers'])
   })
 
   it("the browser's back button closes the top modal", async () => {

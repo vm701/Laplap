@@ -69,19 +69,25 @@ export function sameStack(a: readonly ModalRoute[], b: readonly ModalRoute[]): b
 }
 
 /** What the URL should do when the open modals change from `url` to `open`. */
-export type UrlChange = 'none' | 'push' | 'back' | 'replace'
+export type UrlChange =
+  | { action: 'none' }
+  | { action: 'push' }
+  | { action: 'back'; steps: number }
+  | { action: 'replace' }
 
 /**
- * One modal opened on top → push (back closes it again); the top one closed → back, but only when our own push
- * created the current history entry (`pushedHere`), otherwise replace; anything else (a tab change, several at
- * once) → replace.
+ * One modal opened on top → push (back closes it again). Modals closed from the top → go back over as many
+ * history entries, but only over entries our own pushes created (`pushedDepth`, FIX-T0002-01: going back to a
+ * profile deeper in the stack must not leave forward-able duplicates behind), otherwise replace. Anything else
+ * (a tab change, a top modal swapped) → replace.
  */
-export function urlChange(url: readonly ModalRoute[], open: readonly ModalRoute[], pushedHere: boolean): UrlChange {
-  if (sameStack(url, open)) return 'none'
+export function urlChange(url: readonly ModalRoute[], open: readonly ModalRoute[], pushedDepth: number): UrlChange {
+  if (sameStack(url, open)) return { action: 'none' }
   const shared = sharedDepth(url, open)
-  if (shared === url.length && open.length === url.length + 1) return 'push'
-  if (shared === open.length && url.length === open.length + 1 && pushedHere) return 'back'
-  return 'replace'
+  if (shared === url.length && open.length === url.length + 1) return { action: 'push' }
+  const closed = url.length - open.length
+  if (shared === open.length && closed > 0 && closed <= pushedDepth) return { action: 'back', steps: closed }
+  return { action: 'replace' }
 }
 
 interface RouteLike {
