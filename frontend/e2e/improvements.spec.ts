@@ -147,3 +147,85 @@ test.describe('FIX-COM-02 sign-in expiry', () => {
     expect(new URL(page.url()).searchParams.get('redirect')).toBe('/app/community')
   })
 })
+
+test.describe('FIX-M0001-04 / FIX-M0003-03 page height never changes', () => {
+  test('landing: one full demo cycle keeps document height', async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.goto('/')
+    await page.waitForTimeout(1000) // enter animations
+    const heights = new Set<number>()
+    const start = Date.now()
+    // One cycle of the demo is about 32 seconds; sample every 100 ms for a little longer.
+    while (Date.now() - start < 36_000) {
+      heights.add(await page.evaluate(() => document.documentElement.scrollHeight))
+      await page.waitForTimeout(100)
+    }
+    expect([...heights]).toHaveLength(1)
+  })
+
+  test('sign-up: inline errors appear and disappear without moving the page', async ({ page }) => {
+    await page.goto('/signup')
+    await page.waitForTimeout(800)
+    const height = () => page.evaluate(() => document.documentElement.scrollHeight)
+    const confirmTop = () => page.locator('#signup-confirm').evaluate((el) => el.getBoundingClientRect().top)
+    const codeTop = () => page.locator('.code-card').evaluate((el) => el.getBoundingClientRect().top)
+    const before = { h: await height(), code: await codeTop() }
+
+    await page.locator('#signup-password').fill('Passw0rd!')
+    await page.locator('#signup-confirm').fill('Passw0rd?')
+    await expect(page.getByText("Passwords don't match")).toBeVisible()
+    expect(await height()).toBe(before.h)
+    expect(await codeTop()).toBe(before.code)
+
+    await page.locator('#signup-confirm').fill('Passw0rd!')
+    await expect(page.getByText("Passwords don't match")).toHaveCount(0)
+    expect(await height()).toBe(before.h)
+    expect(await codeTop()).toBe(before.code)
+    // The username status line works the same way.
+    const top = await confirmTop()
+    await page.locator('#signup-username').fill('ab')
+    await page.locator('#signup-username').fill('')
+    expect(await confirmTop()).toBe(top)
+  })
+})
+
+test.describe('FIX-M0003-05 / -06 / FIX-M0003-01 / -02 / FIX-M0002-03 sign-up and sign-in fields', () => {
+  test('the availability button keeps its width; no password-manager fields', async ({ page }) => {
+    await page.route('**/api/auth/username-availability**', async (route) => {
+      await new Promise((r) => setTimeout(r, 800))
+      await route.continue()
+    })
+    await page.goto('/signup')
+    const check = page.getByRole('button', { name: 'Check availability' })
+    await page.locator('#signup-username').fill('imp_width_check')
+    const width = (await check.boundingBox())?.width
+    await check.click()
+    await expect(page.getByRole('button', { name: 'Checking…' })).toBeVisible()
+    expect((await page.getByRole('button', { name: 'Checking…' }).boundingBox())?.width).toBe(width)
+
+    await expect(page.locator('#signup-username')).toHaveAttribute('autocomplete', 'off')
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+    await expect(page.getByText('No email needed')).toHaveCount(0)
+
+    await page.goto('/signin')
+    await expect(page.locator('input[type="password"]')).toHaveCount(0)
+    expect(
+      await page.locator('#signin-password').evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security')),
+    ).toBe('disc')
+  })
+})
+
+test.describe('FIX-M0001 landing', () => {
+  test('no About, no footer line, Sign out when signed in', async ({ page }) => {
+    const { landing } = await runAccounts('imp', ['landing'] as const)
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'About' })).toHaveCount(0)
+    await expect(page.locator('#about')).toHaveCount(0)
+    await expect(page.getByText('A personal web project')).toHaveCount(0)
+    await expect(page.locator('.nav .logo svg')).toBeVisible()
+    await signInAs(page, landing)
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
+  })
+})

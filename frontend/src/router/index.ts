@@ -88,7 +88,7 @@ export const router = createRouter({
   routes,
   scrollBehavior: (to, _from, saved) => {
     if (saved) return saved
-    // M0001-02: landing sections (#features, #about) scroll smoothly below the sticky header.
+    // M0001-02: landing sections (#features) scroll smoothly below the sticky header.
     if (to.hash) return { el: to.hash, top: 80, behavior: 'smooth' }
     return { top: 0 }
   },

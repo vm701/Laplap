@@ -1,12 +1,29 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
+import AppLogo from '@/components/brand/AppLogo.vue'
 import LapDemo from '@/components/landing/LapDemo.vue'
+import { useDialog } from '@/composables/useDialog'
 import { useAuthStore } from '@/stores/auth'
 import { HOME_AFTER_SIGN_IN } from '@/utils/redirect'
 
-/** M0001 Landing: hero, features, about. */
+/** M0001 Landing: hero and features (the About section was removed, FIX-M0001-06). */
 const auth = useAuthStore()
 const route = useRoute()
+const dialog = useDialog()
+const signingOut = ref(false)
+
+/** FIX-M0001-08: signed-in visitors can sign out here too. */
+async function signOut() {
+  if (signingOut.value) return
+  signingOut.value = true
+  try {
+    await auth.signOut()
+    dialog.toast('Signed out.', { variant: 'success' })
+  } finally {
+    signingOut.value = false
+  }
+}
 
 /** M0001-01: logo and Home always bring you back to the top of the landing page. */
 function goTop(event: MouseEvent) {
@@ -16,39 +33,40 @@ function goTop(event: MouseEvent) {
   }
 }
 
+// FIX-M0001-05: short, concrete copy that explains what a lap is and what you do with it.
 const features = [
   {
     icon: 'timer',
     title: 'A time limit for every item',
-    text: 'Break your work into items and sub-items, and give each one the time it deserves.',
+    text: 'Split a talk, an interview or your day into items. Each one gets its own time, sub-items too.',
   },
   {
     icon: 'play',
-    title: 'Play it like a stopwatch',
-    text: 'Run through your lap item by item with a countdown, and mark each one ✓ or ✕.',
+    title: 'Play it against the clock',
+    text: 'One item at a time, with a countdown. Mark it ✓ done or ✕ missed and move on.',
   },
   {
     icon: 'history',
-    title: 'History that remembers',
-    text: 'Every run is saved with real times per item, so you can compare plans with reality.',
+    title: 'Every run is kept',
+    text: 'See planned and actual time for each item, run after run.',
   },
   {
     icon: 'share',
-    title: 'Share with the community',
-    text: 'Publish your best laps. Like, comment on and download laps others have made.',
+    title: 'Laps from other people',
+    text: 'Publish your laps to the Community. Like, comment, or download one and make it yours.',
   },
   {
     icon: 'grid',
-    title: 'One format, many uses',
-    text: 'Interview answers, presentations, daily tasks or quizzes — it is all items and time.',
+    title: 'One lap, many uses',
+    text: 'Interview answers, presentations, study sessions, workouts, daily routines.',
   },
 ] as const
 
 const steps = [
-  { name: 'Plan', text: 'Write your lap' },
-  { name: 'Play', text: 'Run the clock' },
-  { name: 'Review', text: 'Check your history' },
-  { name: 'Share', text: 'Publish to the community' },
+  { name: 'Build', text: 'List your items and give each one a time' },
+  { name: 'Play', text: 'Go item by item while the clock counts down' },
+  { name: 'Review', text: 'See what you finished and how long it took' },
+  { name: 'Share', text: 'Publish your lap or download someone else’s' },
 ]
 </script>
 
@@ -56,16 +74,18 @@ const steps = [
   <div class="landing">
     <header class="nav">
       <div class="nav-inner">
-        <RouterLink to="/" class="logo" @click="goTop">Laplap</RouterLink>
+        <RouterLink to="/" class="logo" aria-label="Laplap home" @click="goTop"><AppLogo :size="26" /></RouterLink>
         <nav class="nav-links" aria-label="Main">
           <RouterLink to="/" @click="goTop">Home</RouterLink>
           <RouterLink :to="{ path: '/', hash: '#features' }">Features</RouterLink>
-          <RouterLink :to="{ path: '/', hash: '#about' }">About</RouterLink>
         </nav>
         <div class="nav-actions">
-          <RouterLink v-if="auth.signedIn" :to="HOME_AFTER_SIGN_IN" class="btn btn-primary small">
-            Open app
-          </RouterLink>
+          <template v-if="auth.signedIn">
+            <button type="button" class="btn btn-ghost small" :disabled="signingOut" @click="signOut">
+              Sign out
+            </button>
+            <RouterLink :to="HOME_AFTER_SIGN_IN" class="btn btn-primary small">Open app</RouterLink>
+          </template>
           <template v-else>
             <RouterLink to="/signin" class="btn btn-ghost small">Sign in</RouterLink>
             <RouterLink to="/signup" class="btn btn-primary small">Sign up</RouterLink>
@@ -76,12 +96,24 @@ const steps = [
 
     <main>
       <section class="hero">
+        <!-- FIX-M0001-01: a quiet drawing of lap rings and clock ticks behind the hero. -->
+        <svg class="hero-art" viewBox="0 0 800 520" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <g fill="none" stroke-linecap="round">
+            <circle cx="620" cy="250" r="230" class="art-ring" />
+            <circle cx="620" cy="250" r="170" class="art-ring" />
+            <circle cx="620" cy="250" r="230" class="art-ticks" />
+            <path d="M620 20a230 230 0 0 1 199 115" class="art-lap" />
+            <circle cx="90" cy="430" r="120" class="art-ring" />
+            <path d="M90 310a120 120 0 0 1 104 60" class="art-lap" />
+          </g>
+        </svg>
         <div class="hero-copy">
-          <p class="eyebrow">Time-boxed practice, made visible</p>
+          <p class="eyebrow">A lap = a list where every item has a time limit</p>
           <h1 class="hero-title">Know your <span class="accent">time.</span></h1>
           <p class="hero-sub">
-            Give every item a time limit. Run through them. See what you actually finished — and how
-            long it really took.
+            <span>Turn what you need to do into a lap.</span>
+            <span>Press play, beat the clock item by item,</span>
+            <span>and see how long it really took.</span>
           </p>
           <div class="hero-actions">
             <RouterLink v-if="auth.signedIn" :to="HOME_AFTER_SIGN_IN" class="btn btn-primary big">
@@ -100,9 +132,10 @@ const steps = [
         </div>
       </section>
 
-      <section id="features" class="section">
-        <h2 class="section-title">Everything a lap needs</h2>
-        <p class="section-sub">Plan it, play it, look back on it, and share it.</p>
+      <div class="features-band">
+      <section id="features" class="section features-section">
+        <h2 class="section-title">How a lap works</h2>
+        <p class="section-sub">Build it once, play it as often as you like.</p>
         <ol class="steps">
           <li v-for="(step, i) in steps" :key="step.name">
             <span class="step-no">{{ i + 1 }}</span>
@@ -142,21 +175,11 @@ const steps = [
           </article>
         </div>
       </section>
-
-      <section id="about" class="section about">
-        <h2 class="section-title">About</h2>
-        <p class="about-text">
-          Laplap is a personal web project. It started from a simple question: when you practice
-          answers for a presentation or an interview, did you really finish within the time limit?
-          Laplap records it instead of guessing. It is free to use and keeps no personal information
-          — not even an email address.
-        </p>
-      </section>
+      </div>
     </main>
 
     <footer class="footer">
       <span>© Laplap</span>
-      <span>A personal web project</span>
     </footer>
   </div>
 </template>
@@ -169,13 +192,14 @@ const steps = [
     radial-gradient(40rem 24rem at -10% 30%, var(--color-brand-50), transparent 70%),
     var(--color-bg);
 }
+/* FIX-M0001-01: a white bar that stands apart from the page background. */
 .nav {
   position: sticky;
   top: 0;
   z-index: var(--z-sidebar);
-  backdrop-filter: blur(12px);
-  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
 }
 .nav-inner {
   display: flex;
@@ -186,6 +210,7 @@ const steps = [
   padding: var(--space-4) var(--space-6);
 }
 .logo {
+  display: inline-flex;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.02em;
@@ -218,6 +243,8 @@ const steps = [
   font-size: var(--font-size-md);
 }
 .hero {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   align-items: center;
@@ -225,6 +252,29 @@ const steps = [
   max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-16) var(--space-6);
+}
+.hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.art-ring {
+  stroke: var(--color-brand-200);
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+.art-ticks {
+  stroke: var(--color-brand-300);
+  stroke-width: 10;
+  stroke-dasharray: 2 22.08;
+  opacity: 0.35;
+}
+.art-lap {
+  stroke: var(--color-brand-400);
+  stroke-width: 4;
+  opacity: 0.45;
 }
 .hero-copy {
   display: grid;
@@ -251,7 +301,10 @@ const steps = [
   background-clip: text;
   color: transparent;
 }
+/* FIX-M0001-02: three short lines instead of one long sentence. */
 .hero-sub {
+  display: grid;
+  gap: 2px;
   max-width: 34rem;
   font-size: var(--font-size-lg);
   color: var(--color-text-muted);
@@ -265,6 +318,12 @@ const steps = [
   display: flex;
   justify-content: center;
   animation: rise var(--duration-slow) var(--ease-emphasized) 120ms both;
+}
+/* FIX-M0001-01 / FIX-M0001-06: Features sits on its own soft purple band. */
+.features-band {
+  background: linear-gradient(180deg, var(--color-brand-50), color-mix(in srgb, var(--color-brand-100) 70%, var(--color-bg)));
+  border-top: 1px solid var(--color-brand-100);
+  border-bottom: 1px solid var(--color-brand-100);
 }
 .section {
   max-width: 1120px;
@@ -291,12 +350,25 @@ const steps = [
   counter-reset: step;
 }
 .steps li {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--space-1);
   text-align: center;
 }
+.steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--color-brand-200);
+  z-index: 0;
+}
 .step-no {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 36px;
@@ -307,16 +379,26 @@ const steps = [
   font-weight: var(--font-weight-bold);
 }
 .step-name {
+  margin-top: var(--space-1);
   font-weight: var(--font-weight-semibold);
 }
 .step-text {
+  max-width: 14rem;
   font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+  color: var(--color-gray-600);
 }
+/* FIX-M0001-05: wider cards (3 + 2) so the text reads in comfortable lines. */
 .features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(6, 1fr);
   gap: var(--space-4);
+}
+.feature {
+  grid-column: span 2;
+}
+.feature:nth-child(4),
+.feature:nth-child(5) {
+  grid-column: span 3;
 }
 .feature {
   display: grid;
@@ -354,22 +436,17 @@ const steps = [
   stroke-linejoin: round;
 }
 .feature-title {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
+  letter-spacing: -0.01em;
 }
 .feature-text {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-.about-text {
-  max-width: 44rem;
-  margin: var(--space-6) auto 0;
-  font-size: var(--font-size-lg);
-  color: var(--color-text-muted);
-  text-align: center;
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+  color: var(--color-gray-600);
 }
 .footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-8) var(--space-6);
@@ -390,6 +467,22 @@ const steps = [
   }
   .steps {
     grid-template-columns: repeat(2, 1fr);
+    row-gap: var(--space-6);
+  }
+  .steps li::before {
+    display: none;
+  }
+  .feature,
+  .feature:nth-child(4),
+  .feature:nth-child(5) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 560px) {
+  .feature,
+  .feature:nth-child(4),
+  .feature:nth-child(5) {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 560px) {
