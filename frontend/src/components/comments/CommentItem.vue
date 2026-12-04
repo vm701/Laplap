@@ -6,6 +6,7 @@
 import { nextTick, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
+import GripTextarea from '@/components/comments/GripTextarea.vue'
 import type { Comment } from '@/api/community'
 import { charCount } from '@/lib/itemTree'
 import { formatDateTime } from '@/utils/time'
@@ -23,7 +24,7 @@ const emit = defineEmits<{
 }>()
 
 const draft = ref('')
-const editor = ref<HTMLTextAreaElement | null>(null)
+const editor = ref<InstanceType<typeof GripTextarea> | null>(null)
 
 watch(
   () => props.editing,
@@ -90,10 +91,11 @@ function onKeydown(event: KeyboardEvent) {
       </header>
 
       <form v-if="editing" class="edit" @submit.prevent="save">
-        <textarea
+        <!-- FIX-C0002-02: same resize grip as the comment box. -->
+        <GripTextarea
           ref="editor"
           v-model="draft"
-          class="input"
+          :min-height="72"
           rows="3"
           :maxlength="MAX"
           aria-label="Edit comment"
@@ -235,10 +237,6 @@ time,
   display: grid;
   gap: var(--space-2);
   margin-top: var(--space-2);
-}
-.edit textarea {
-  resize: vertical;
-  min-height: 72px;
 }
 .edit-actions {
   display: flex;

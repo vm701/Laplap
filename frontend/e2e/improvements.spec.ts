@@ -777,3 +777,89 @@ test.describe('FIX-M0007-01…04 / FIX-P0002-01…03 / FIX-T0001-01 / -02 / FIX-
     expect((await published.boundingBox())!.height).toBeGreaterThanOrEqual(54)
   })
 })
+
+test.describe('FIX-C0001-01 / FIX-C0002-02…04 lap detail and comments', () => {
+  test('private detail: Edit on the byline row; comments: grip, no placeholder, reply in place', async ({
+    page,
+  }) => {
+    const { owner, other } = await runAccounts(PREFIX, ['owner', 'other'] as const)
+    const item = (content: string) => ({
+      key: crypto.randomUUID(),
+      parentKey: null,
+      content,
+      durationSec: 30,
+      bgColor: null,
+      textColor: null,
+    })
+    const api = new ApiClient()
+    await api.signIn(owner.username, owner.password)
+    const priv = await api.call<{ id: number }>('POST', '/api/laps', {
+      title: 'C0001 layout',
+      items: [item('One')],
+    })
+    const pub = await api.call<{ id: number }>('POST', '/api/laps', {
+      title: 'C0002 talk',
+      items: [item('One')],
+    })
+    await api.call('PATCH', `/api/laps/${pub.id}/visibility`, { visibility: 'PUBLISHED' })
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      await api.call('POST', `/api/laps/${pub.id}/comments`, {
+        content: `Comment number ${n}`,
+        parentId: null,
+      })
+    }
+
+    // FIX-C0001-01: the Edit button sits on the same line as the badge and byline, at the right.
+    await signInAs(page, owner)
+    await page.goto(`/app/laps/new?m=lap.${priv.id}`)
+    const d = dialogs(page).last()
+    const edit = d.getByRole('button', { name: 'Edit' })
+    await expect(edit).toBeVisible()
+    const badge = (await d.locator('.badge.private').boundingBox())!
+    const e = (await edit.boundingBox())!
+    expect(Math.abs(e.y + e.height / 2 - (badge.y + badge.height / 2))).toBeLessThan(6)
+    expect(e.x).toBeGreaterThan(badge.x + 200)
+    await expect(d.locator('.toolbar')).toHaveCount(0)
+    await expect(d.locator('.comments')).toHaveCount(0)
+
+    // C0002 (published) still has its reactions toolbar and comments.
+    clearRateLimits()
+    await page.context().clearCookies()
+    await signInAs(page, other)
+    await page.goto(`/app/community?m=lap.${pub.id}`)
+    const p = dialogs(page).last()
+    await expect(p.locator('.toolbar .stats')).toBeVisible()
+
+    // FIX-C0002-03: no placeholder. FIX-C0002-02: no native resize corner; a grip changes the height.
+    const box = p.getByRole('textbox', { name: 'Comment', exact: true })
+    await expect(box).not.toHaveAttribute('placeholder')
+    expect(await box.evaluate((el) => getComputedStyle(el).resize)).toBe('none')
+    const grip = p.locator('.composer .grip').first()
+    await expect(grip).toBeVisible()
+    const h0 = (await box.boundingBox())!.height
+    const g = (await grip.boundingBox())!
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(g.x + g.width / 2, g.y + 80, { steps: 5 })
+    await page.mouse.up()
+    expect((await box.boundingBox())!.height).toBeGreaterThan(h0 + 60)
+
+    // FIX-C0002-04 (A): Reply opens a box right under that comment; the page does not jump to the top box.
+    const target = p.locator('li.thread', { hasText: 'Comment number 2' })
+    await target.scrollIntoViewIfNeeded()
+    const before = (await target.locator('article.comment').boundingBox())!.y
+    await target.getByRole('button', { name: 'Reply' }).click()
+    const inline = target.locator('form.composer.inline')
+    await expect(inline).toBeVisible()
+    await expect(inline.getByRole('textbox')).toBeFocused()
+    await expect(inline.getByRole('textbox')).not.toHaveAttribute('placeholder')
+    await expect(inline).toContainText(`Replying to @${owner.username}`)
+    const comment = (await target.locator('article.comment').boundingBox())!
+    expect(Math.abs(comment.y - before)).toBeLessThan(40)
+    expect((await inline.boundingBox())!.y).toBeGreaterThan(comment.y + comment.height - 2)
+    await inline.getByRole('textbox').fill('in place')
+    await inline.getByRole('button', { name: 'Reply', exact: true }).click()
+    await expect(target.locator('.replies')).toContainText('in place')
+    await expect(p.locator('form.composer.inline')).toHaveCount(0)
+  })
+})

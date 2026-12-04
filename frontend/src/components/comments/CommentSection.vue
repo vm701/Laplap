@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /**
- * Comments of a published lap (C0002-06, D-12): a composer on top, roots newest first loaded 10 at a time
+ * Comments of a published lap (C0002-06, D-12): a composer on top for new comments — a reply is written in a
+ * box right under the comment it answers (FIX-C0002-04, option A) — roots newest first loaded 10 at a time
  * as the list scrolls, replies oldest first under each root with "View N more replies". A reply to a reply
  * goes under the same root and the server adds the @mention. My new comment appears at once without
  * reloading; only my own comments can be edited or deleted.
  */
-import { computed, nextTick, onMounted, ref, triggerRef } from 'vue'
+import { nextTick, onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import CommentItem from '@/components/comments/CommentItem.vue'
+import CommentComposer from '@/components/comments/CommentComposer.vue'
 import { commentsApi, type Comment } from '@/api/community'
 import { useDialog } from '@/composables/useDialog'
 import { useInfiniteList } from '@/composables/useInfiniteList'
@@ -48,15 +50,17 @@ const list = useInfiniteList<Comment>(async (cursor, signal) => {
 })
 
 const draft = ref('')
+const replyDraft = ref('')
 const posting = ref(false)
 const replyTo = ref<Comment | null>(null)
 const editingId = ref<number | null>(null)
 const busyId = ref<number | null>(null)
 const loadingReplies = ref<number | null>(null)
-const composer = ref<HTMLTextAreaElement | null>(null)
-
-const length = computed(() => charCount(draft.value.trim()))
-const canPost = computed(() => !posting.value && length.value > 0 && length.value <= MAX)
+// The reply box lives inside the v-for, so it is kept through a function ref (only one is ever open).
+let replyComposer: InstanceType<typeof CommentComposer> | null = null
+function setReplyComposer(el: unknown) {
+  replyComposer = (el as InstanceType<typeof CommentComposer> | null) ?? null
+}
 
 function setRoots(roots: Comment[]) {
   list.items.value = roots
@@ -72,7 +76,8 @@ function isCommentGone(e: unknown): boolean {
 function dropComment(comment: Comment) {
   const { roots, removed } = removeComment(list.items.value, comment.id)
   setRoots(roots)
-  if (replyTo.value && (replyTo.value.id === comment.id || replyTo.value.parentId === comment.id)) replyTo.value = null
+  if (replyTo.value && (replyTo.value.id === comment.id || replyTo.value.parentId === comment.id))
+    replyTo.value = null
   if (editingId.value === comment.id) editingId.value = null
   if (removed) emit('countChange', -removed)
 }
@@ -81,7 +86,12 @@ function dropComment(comment: Comment) {
  * DEL-03: `COMMENT_NOT_FOUND` means only this comment is gone (the lap is fine), so it leaves the list and the
  * user is told; any other 404 means the lap itself is gone or hidden, which the modal handles.
  */
-function failed(e: unknown, fallback: string, target: Comment | null = null, goneMessage = COMMENT_GONE): boolean {
+function failed(
+  e: unknown,
+  fallback: string,
+  target: Comment | null = null,
+  goneMessage = COMMENT_GONE,
+): boolean {
   if (isCommentGone(e)) {
     if (target) dropComment(target)
     dialog.toast(goneMessage, { variant: 'info' })
@@ -95,40 +105,47 @@ function failed(e: unknown, fallback: string, target: Comment | null = null, gon
   return false
 }
 
+/** FIX-C0002-04: the reply box opens right under the comment being answered; the page does not jump. */
 async function startReply(comment: Comment) {
+  if (replyTo.value?.id !== comment.id) replyDraft.value = ''
   replyTo.value = comment
   editingId.value = null
   await nextTick()
-  composer.value?.focus()
-  composer.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  replyComposer?.focus()
+  replyComposer?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 
-async function post() {
-  if (!canPost.value) return
+function cancelReply() {
+  replyTo.value = null
+  replyDraft.value = ''
+}
+
+async function post(target: Comment | null) {
+  const text = (target ? replyDraft : draft).value.trim()
+  if (!text || charCount(text) > MAX || posting.value) return
   posting.value = true
   try {
-    const target = replyTo.value
-    const created = await commentsApi.create(props.lapId, draft.value.trim(), target?.id ?? null)
-    setRoots(created.parentId === null ? prependRoot(list.items.value, created) : appendReply(list.items.value, created))
+    const created = await commentsApi.create(props.lapId, text, target?.id ?? null)
+    setRoots(
+      created.parentId === null
+        ? prependRoot(list.items.value, created)
+        : appendReply(list.items.value, created),
+    )
     emit('countChange', 1)
-    draft.value = ''
-    replyTo.value = null
+    if (target) cancelReply()
+    else draft.value = ''
   } catch (e) {
-    // The draft stays, so a reply to a deleted comment can still be posted as a comment.
-    const target = replyTo.value
-    failed(e, 'Could not post your comment.', target, "The comment you're replying to has been deleted.")
+    // A reply to a comment deleted meanwhile: the box closes with the comment; the text is moved to the
+    // top box so it can still be posted as a comment.
+    if (target && isCommentGone(e) && !draft.value.trim()) draft.value = replyDraft.value
+    failed(
+      e,
+      'Could not post your comment.',
+      target,
+      "The comment you're replying to has been deleted.",
+    )
   } finally {
     posting.value = false
-  }
-}
-
-function onComposerKeydown(event: KeyboardEvent) {
-  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-    event.preventDefault()
-    void post()
-  } else if (event.key === 'Escape' && replyTo.value) {
-    event.stopPropagation()
-    replyTo.value = null
   }
 }
 
@@ -188,41 +205,15 @@ onMounted(() => void list.reset())
 
 <template>
   <section class="comments" aria-label="Comments">
-    <form class="composer" @submit.prevent="post">
-      <Transition name="chip">
-        <div v-if="replyTo" class="replying">
-          <AppIcon name="reply" :size="14" />
-          <span>
-            Replying to <strong>@{{ replyTo.author.username }}</strong>
-          </span>
-          <button type="button" class="chip-close" aria-label="Cancel reply" @click="replyTo = null">
-            <AppIcon name="close" :size="14" />
-          </button>
-        </div>
-      </Transition>
-      <textarea
-        ref="composer"
-        v-model="draft"
-        class="input"
-        rows="2"
-        :maxlength="MAX"
-        :placeholder="replyTo ? `Reply to @${replyTo.author.username}` : 'Add a comment'"
-        aria-label="Comment"
-        :disabled="posting"
-        @keydown="onComposerKeydown"
-      />
-      <div class="composer-actions">
-        <span v-if="draft" class="count" :class="{ over: length > MAX }">{{ length }} / {{ MAX }}</span>
-        <button type="submit" class="btn btn-primary" :disabled="!canPost">
-          {{ posting ? 'Posting…' : 'Post' }}
-        </button>
-      </div>
-    </form>
+    <CommentComposer v-model="draft" :posting="posting" @submit="post(null)" />
 
     <div class="list" aria-live="polite">
       <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="3" :height="56" />
 
-      <p v-else-if="list.loadedOnce.value && list.items.value.length === 0 && !list.error.value" class="empty">
+      <p
+        v-else-if="list.loadedOnce.value && list.items.value.length === 0 && !list.error.value"
+        class="empty"
+      >
         <AppIcon name="comment" :size="24" />
         No comments yet. Be the first to say something.
       </p>
@@ -240,6 +231,17 @@ onMounted(() => void list.reset())
             @delete="remove(root)"
             @profile="(name) => emit('profile', name)"
           />
+          <Transition name="reply-box">
+            <CommentComposer
+              v-if="replyTo?.id === root.id"
+              :ref="setReplyComposer"
+              v-model="replyDraft"
+              :posting="posting"
+              :reply-to="replyTo"
+              @submit="post(replyTo)"
+              @cancel="cancelReply"
+            />
+          </Transition>
           <TransitionGroup v-if="root.replies?.length" tag="ul" name="comment" class="replies">
             <li v-for="reply in root.replies" :key="reply.id">
               <CommentItem
@@ -253,6 +255,17 @@ onMounted(() => void list.reset())
                 @delete="remove(reply)"
                 @profile="(name) => emit('profile', name)"
               />
+              <Transition name="reply-box">
+                <CommentComposer
+                  v-if="replyTo?.id === reply.id"
+                  :ref="setReplyComposer"
+                  v-model="replyDraft"
+                  :posting="posting"
+                  :reply-to="replyTo"
+                  @submit="post(replyTo)"
+                  @cancel="cancelReply"
+                />
+              </Transition>
             </li>
           </TransitionGroup>
           <button
@@ -288,64 +301,17 @@ onMounted(() => void list.reset())
   gap: var(--space-4);
   align-content: start;
 }
-.composer {
-  display: grid;
-  gap: var(--space-2);
-}
-.composer textarea {
-  min-height: 64px;
-  resize: vertical;
-}
-.composer-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-.count {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.count.over {
-  color: var(--color-danger);
-}
-.replying {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: var(--space-2);
-  padding: 4px 6px 4px 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: var(--font-size-sm);
-}
-.chip-close {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.chip-close:hover {
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-}
-.chip-enter-active,
-.chip-leave-active {
+/* FIX-C0002-04: the reply box unfolds under the comment it answers. */
+.reply-box-enter-active,
+.reply-box-leave-active {
   transition:
     opacity var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-standard);
 }
-.chip-enter-from,
-.chip-leave-to {
+.reply-box-enter-from,
+.reply-box-leave-to {
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(-4px);
 }
 .list {
   display: grid;
