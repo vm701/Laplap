@@ -5,6 +5,7 @@ import {
   expandSelection,
   indent,
   insertAfter,
+  insertAtGap,
   isValidTree,
   moveBlocks,
   numberLabels,
@@ -191,5 +192,39 @@ describe('drag and drop projection (M0005-16)', () => {
     expect(projectDrop(items, ['a', 'd'], 1, 1).depth).toBe(2)
     const p2 = projectDrop(items, ['a', 'd'], 4, 1) // after c
     expect(outline(moveBlocks(items, ['a', 'd'], p2))).toEqual(['b', ' b1', ' b2', 'c', 'a', 'd'])
+  })
+})
+
+describe('insertAtGap (FIX-M0005-15)', () => {
+  const tree = () => {
+    const a = createItem({ content: 'A' })
+    const a1 = createItem({ content: 'A1', parentKey: a.key })
+    const a2 = createItem({ content: 'A2', parentKey: a.key })
+    const b = createItem({ content: 'B' })
+    return [a, a1, a2, b]
+  }
+  const shape = (items: EditorItem[]) => items.map((i) => `${i.parentKey ? '-' : ''}${i.content}`)
+
+  it('puts items at the start, in the middle and at the end', () => {
+    const items = tree()
+    expect(shape(insertAtGap(items, 0, [createItem({ content: 'X' })]))).toEqual(['X', 'A', '-A1', '-A2', 'B'])
+    expect(shape(insertAtGap(items, 3, [createItem({ content: 'X' })]))).toEqual(['A', '-A1', '-A2', 'X', 'B'])
+    expect(shape(insertAtGap(items, 4, [createItem({ content: 'X' })]))).toEqual(['A', '-A1', '-A2', 'B', 'X'])
+  })
+
+  it('between sub-items, plain items become sub-items of that block', () => {
+    const items = tree()
+    const next = insertAtGap(items, 2, [createItem({ content: 'X' }), createItem({ content: 'Y' })])
+    expect(shape(next)).toEqual(['A', '-A1', '-X', '-Y', '-A2', 'B'])
+    expect(isValidTree(next)).toBe(true)
+  })
+
+  it('a block with sub-items never goes two levels deep: it lands after the block', () => {
+    const items = tree()
+    const p = createItem({ content: 'P' })
+    const p1 = createItem({ content: 'P1', parentKey: p.key })
+    const next = insertAtGap(items, 2, [p, p1])
+    expect(shape(next)).toEqual(['A', '-A1', '-A2', 'P', '-P1', 'B'])
+    expect(isValidTree(next)).toBe(true)
   })
 })

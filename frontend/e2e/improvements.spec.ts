@@ -296,3 +296,167 @@ test.describe('FIX-COM-01 / FIX-M0005-17 / -20 / -21 / FIX-M0004-01 inputs', () 
     await expect(page.locator('#reset-password')).toHaveAttribute('maxlength', '64')
   })
 })
+
+test.describe('FIX-M0005-08 / -12 / -13 / -14 / -15 / -18 / -19 / -22 item editing', () => {
+  const items = (page: Page) => page.getByRole('list', { name: 'Items' }).getByRole('listitem')
+  const contents = (page: Page) =>
+    page
+      .getByPlaceholder('What do you need to do?')
+      .evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value))
+
+  async function threeItems(page: Page, title: string) {
+    await page.goto('/app/laps/new')
+    await page.getByLabel('Lap title').fill(title)
+    for (const text of ['One', 'Two', 'Three']) {
+      await page.getByRole('button', { name: 'Add item' }).first().click()
+      await page.getByPlaceholder('What do you need to do?').last().fill(text)
+    }
+    await page.getByLabel('Lap title').click() // leave the item fields
+  }
+
+  test('drag a card by its body; paste between cards; help, toolbar and colors', async ({
+    page,
+  }) => {
+    const { items: account } = await runAccounts(PREFIX, ['items'] as const)
+    await signInAs(page, account)
+    await threeItems(page, 'Edit items')
+
+    // FIX-M0005-14: grab card "Three" by its number (not the grip) and drop it above "One".
+    await page.waitForTimeout(700)
+    const from = (await items(page).nth(2).locator('.number').boundingBox())!
+    const to = (await items(page).nth(0).boundingBox())!
+    await page.mouse.move(from.x + 5, from.y + 5)
+    await page.mouse.down()
+    for (let i = 1; i <= 12; i++)
+      await page.mouse.move(from.x + 5, from.y + 5 + (to.y + 4 - from.y - 5) * (i / 12))
+    await page.mouse.up()
+    await expect.poll(() => contents(page)).toEqual(['Three', 'One', 'Two'])
+
+    // A click selects the card, and the selected card can be dragged at once.
+    await page.waitForTimeout(700)
+    await items(page).nth(2).locator('.number').click()
+    await expect(items(page).nth(2)).toHaveAttribute('aria-selected', 'true')
+
+    // FIX-M0005-15: copy "Two", paste it between "Three" and "One".
+    await page.keyboard.press('ControlOrMeta+c')
+    const gap = items(page).nth(1).locator('.gap.before')
+    await gap.hover()
+    await gap.getByRole('button', { name: /Paste before item/ }).click()
+    await expect.poll(() => contents(page)).toEqual(['Three', 'Two', 'One', 'Two'])
+    // ...and "+ Add" in a gap adds an empty item right there.
+    await items(page).nth(0).locator('.gap.before').hover()
+    await items(page)
+      .nth(0)
+      .getByRole('button', { name: /Add an item before item/ })
+      .click()
+    await expect.poll(() => contents(page)).toEqual(['', 'Three', 'Two', 'One', 'Two'])
+
+    // FIX-M0005-13: two help marks, each panel fully on screen and right of the sidebar.
+    const sidebarRight = await page
+      .locator('aside')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().right)
+    for (const name of ['Help: Excel file format', 'Help: keyboard shortcuts']) {
+      await page.getByRole('button', { name }).hover()
+      const panel = page
+        .getByRole('tooltip')
+        .filter({ hasText: name.includes('Excel') ? 'Import from Excel' : 'Shortcuts' })
+      await expect(panel).toBeVisible()
+      const box = (await panel.boundingBox())!
+      const viewport = page.viewportSize()!
+      expect(box.x).toBeGreaterThanOrEqual(sidebarRight)
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+      await page.mouse.move(5, viewport.height - 5)
+      await expect(panel).toHaveCount(0)
+    }
+
+    // FIX-M0005-12: Import from Excel does not follow the scroll; Add item does.
+    for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Add item' }).first().click()
+    await page.locator('.editor-screen').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(page.getByRole('button', { name: 'Add item' }).first()).toBeInViewport()
+    await expect(
+      page.getByRole('button', { name: 'Import from Excel' }).first(),
+    ).not.toBeInViewport()
+
+    // FIX-M0005-18: no "A" and no diagonal stroke in the color buttons.
+    const textColor = page.getByRole('button', { name: /^Text color:/ }).first()
+    await expect(textColor).toHaveText('')
+    expect(
+      await textColor.locator('.swatch').evaluate((el) => getComputedStyle(el).backgroundImage),
+    ).toBe('none')
+
+    // FIX-M0005-19: the low-contrast sign explains itself on hover.
+    await page.locator('.editor-screen').evaluate((el) => el.scrollTo(0, 0))
+    await page
+      .getByRole('button', { name: /^Background color:/ })
+      .nth(1)
+      .click()
+    await page
+      .getByRole('dialog', { name: 'Background color' })
+      .getByLabel('Hex color')
+      .fill('#111111')
+    await page
+      .getByRole('dialog', { name: 'Background color' })
+      .getByLabel('Hex color')
+      .press('Enter')
+    await page.keyboard.press('Escape')
+    const warning = page.getByRole('img', { name: /Low contrast/ })
+    await warning.hover()
+    await expect(page.getByRole('tooltip').filter({ hasText: 'hard to read' })).toBeVisible()
+  })
+
+  test('switching laps never shows the previous lap; the restore question is two lines', async ({
+    page,
+  }) => {
+    const { items: account } = await runAccounts(PREFIX, ['items'] as const)
+    await signInAs(page, account)
+    await threeItems(page, 'Switch first')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page).toHaveURL(/\/app\/laps\/\d+/)
+    const firstUrl = page.url()
+    await threeItems(page, 'Switch second')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page).toHaveURL(/\/app\/laps\/\d+/)
+
+    // FIX-M0005-22: slow the next load down; until it arrives, only the loading state is shown.
+    await page.route('**/api/laps/*', async (route) => {
+      if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 1000))
+      await route.continue()
+    })
+    // Watch the entering screen only (the leaving one fades out with its own lap, which is right).
+    const seen: string[] = []
+    await page.exposeFunction('reportTitle', (t: string) => seen.push(t))
+    await page.evaluate((url) => {
+      new MutationObserver(() => {
+        const input = document.querySelector<HTMLInputElement>(
+          '.editor-screen:not(.page-leave-active):not(.page-leave-from):not(.page-leave-to) .title-input',
+        )
+        ;(window as unknown as { reportTitle: (t: string) => void }).reportTitle(
+          input ? input.value : '(loading)',
+        )
+      }).observe(document.body, { subtree: true, childList: true, attributes: true })
+      history.pushState({}, '', new URL(url).pathname)
+      dispatchEvent(new PopStateEvent('popstate'))
+    }, firstUrl)
+    await expect(page.getByRole('progressbar', { name: 'Loading lap' })).toBeVisible()
+    await expect(page.getByLabel('Lap title')).toHaveValue('Switch first')
+    expect(
+      seen.filter((t) => t === 'Switch second').length,
+      'old title after the switch started',
+    ).toBe(0)
+    await page.unroute('**/api/laps/*')
+
+    // FIX-M0005-08: the restore question breaks after the first sentence.
+    await page.getByPlaceholder('What do you need to do?').first().fill('Not saved')
+    await page.waitForTimeout(3500) // the backup is written 3 s after the change
+    // Open the lap in a second tab of the same browser (a reload would stop at the leave warning).
+    const second = await page.context().newPage()
+    await second.goto(page.url())
+    const question = second.getByRole('dialog').getByText(/were not saved/)
+    await expect(question).toBeVisible()
+    expect(await question.evaluate((el) => (el as HTMLElement).innerText)).toContain(
+      'saved.\nDo you',
+    )
+  })
+})

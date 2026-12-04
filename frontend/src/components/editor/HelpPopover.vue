@@ -1,9 +1,14 @@
 <script setup lang="ts">
-/** `?` (M0005-09): Excel format, template download and keyboard shortcuts, on hover or focus. */
+/**
+ * Help on hover or focus (M0005-09). FIX-M0005-13: two separate marks — the Excel format (with the template
+ * download) next to "Import from Excel", and the keyboard shortcuts — each in its own panel that fits on screen.
+ */
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { downloadTemplate } from '@/lib/excelImport'
 import { useDialog } from '@/composables/useDialog'
+
+const props = defineProps<{ topic: 'excel' | 'shortcuts' }>()
 
 const open = ref(false)
 const pinned = ref(false)
@@ -25,6 +30,10 @@ const shortcuts = computed(() => [
   [`${mod.value} Z · ${mod.value} Shift Z`, 'Undo · redo'],
   ['Esc', 'Clear selection'],
 ])
+
+const buttonLabel = computed(() =>
+  props.topic === 'excel' ? 'Help: Excel file format' : 'Help: keyboard shortcuts',
+)
 
 function show() {
   if (closeTimer) clearTimeout(closeTimer)
@@ -62,15 +71,16 @@ async function download() {
     <button
       type="button"
       class="icon-btn help-btn"
-      aria-label="Help: Excel format and shortcuts"
+      :aria-label="buttonLabel"
+      :title="topic === 'excel' ? 'Excel file format' : 'Keyboard shortcuts'"
       :aria-expanded="open"
       @click="toggle"
     >
-      <AppIcon name="help" />
+      <AppIcon :name="topic === 'excel' ? 'help' : 'keyboard'" />
     </button>
     <Transition name="pop">
-      <div v-if="open" class="panel" role="tooltip">
-        <section>
+      <div v-if="open" class="panel" :class="topic" role="tooltip">
+        <section v-if="topic === 'excel'">
           <h3>Import from Excel</h3>
           <p>Use an <code>.xlsx</code> or <code>.csv</code> file (up to 1 MB, 100 rows) with these columns:</p>
           <table>
@@ -86,7 +96,7 @@ async function download() {
             <AppIcon name="download" :size="16" /> Download template (.xlsx)
           </button>
         </section>
-        <section>
+        <section v-else>
           <h3>Shortcuts</h3>
           <dl>
             <template v-for="[keys, action] in shortcuts" :key="keys">
@@ -94,7 +104,10 @@ async function download() {
               <dd>{{ action }}</dd>
             </template>
           </dl>
-          <p class="hint">Drag an item by its handle; drag right to make it a sub-item.</p>
+          <p class="hint">
+            Drag a card by any spot outside its fields; drag right to make it a sub-item.<br />
+            Point between two cards to add or paste an item there.
+          </p>
         </section>
       </div>
     </Transition>
@@ -112,12 +125,8 @@ async function download() {
 .panel {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
   z-index: 30;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-5);
-  width: min(640px, calc(100vw - 32px));
+  width: min(380px, calc(100vw - 32px));
   padding: var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -193,9 +202,16 @@ dd {
   opacity: 0;
   transform: translateY(-4px);
 }
+/* The Excel mark sits on the left of the editor and opens to the right; the shortcuts mark sits on the right
+   and opens to the left — both stay inside the editor column, away from the sidebar. */
+.panel.excel {
+  left: 0;
+}
+.panel.shortcuts {
+  right: 0;
+}
 @media (max-width: 720px) {
   .panel {
-    grid-template-columns: 1fr;
     max-height: 70vh;
     overflow: auto;
   }

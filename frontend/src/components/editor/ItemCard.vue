@@ -17,6 +17,10 @@ const props = defineProps<{
   selected: boolean
   dragging: boolean
   fresh: boolean
+  /** Copied items are waiting: the gaps offer "Paste" (FIX-M0005-15). */
+  canPaste: boolean
+  /** The last card also gets a gap below it. */
+  last: boolean
 }>()
 
 const emit = defineEmits<{
@@ -25,6 +29,8 @@ const emit = defineEmits<{
   (e: 'time-valid', valid: boolean): void
   (e: 'handle-down', event: PointerEvent): void
   (e: 'editing'): void
+  (e: 'insert', where: 'before' | 'after'): void
+  (e: 'paste', where: 'before' | 'after'): void
 }>()
 
 const textarea = ref<HTMLTextAreaElement | null>(null)
@@ -64,6 +70,17 @@ function onCardClick(event: MouseEvent) {
   emit('select', event)
 }
 
+/**
+ * FIX-M0005-14: the whole card is a drag handle except its fields and buttons — with a mouse or pen. On touch
+ * screens the grip stays the only handle, so the list can still be scrolled with a finger.
+ */
+function onCardPointerDown(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
+  const target = event.target as HTMLElement
+  if (target.closest('textarea, input, button, a, [data-no-select]')) return
+  emit('handle-down', event)
+}
+
 /** Typing into a field ends block selection, like Notion (M0005-15). */
 function onFocusIn(event: FocusEvent) {
   const target = event.target as HTMLElement
@@ -94,13 +111,45 @@ defineExpose({ focusContent, autosize })
     role="listitem"
     :aria-selected="selected"
     @click="onCardClick"
+    @pointerdown="onCardPointerDown"
     @focusin="onFocusIn"
   >
+    <!-- FIX-M0005-15 / -16: hover the space between two cards to add or paste right there. -->
+    <div class="gap before" data-no-select>
+      <span class="gap-line" />
+      <button type="button" class="gap-btn" :aria-label="`Add an item before item ${label}`" @click.stop="emit('insert', 'before')">
+        <AppIcon name="plus" :size="12" /> Add
+      </button>
+      <button
+        v-if="canPaste"
+        type="button"
+        class="gap-btn"
+        :aria-label="`Paste before item ${label}`"
+        @click.stop="emit('paste', 'before')"
+      >
+        <AppIcon name="copy" :size="12" /> Paste here
+      </button>
+    </div>
+    <div v-if="last" class="gap after" data-no-select>
+      <span class="gap-line" />
+      <button type="button" class="gap-btn" aria-label="Add an item at the end" @click.stop="emit('insert', 'after')">
+        <AppIcon name="plus" :size="12" /> Add
+      </button>
+      <button
+        v-if="canPaste"
+        type="button"
+        class="gap-btn"
+        aria-label="Paste at the end"
+        @click.stop="emit('paste', 'after')"
+      >
+        <AppIcon name="copy" :size="12" /> Paste here
+      </button>
+    </div>
     <button
       type="button"
       class="handle"
       aria-label="Drag to move"
-      title="Drag to move · drag right to nest"
+      title="Drag the card to move · drag right to nest"
       data-no-select
       @pointerdown="emit('handle-down', $event)"
       @click.stop="emit('select', $event)"
@@ -138,17 +187,19 @@ defineExpose({ focusContent, autosize })
         :fallback="DEFAULT_TEXT"
         @update:model-value="emit('update', { textColor: $event })"
         @open-change="onPickerOpen"
-      >
-        <span class="text-swatch" :style="{ color: item.textColor ?? DEFAULT_TEXT }">A</span>
-      </ColorPicker>
+      />
+      <!-- FIX-M0005-19: says what the sign means on hover or keyboard focus. -->
       <span
         v-if="lowContrast"
         class="contrast-warning"
-        title="Low contrast: the text may be hard to read."
+        tabindex="0"
         role="img"
-        aria-label="Low contrast warning"
+        aria-label="Low contrast: the text color is hard to read on this background color."
       >
         <AppIcon name="warning" :size="16" />
+        <span class="contrast-tip" role="tooltip">
+          Low contrast — the text color is hard to read on this background. Pick a lighter or darker color.
+        </span>
       </span>
     </div>
   </div>
@@ -168,12 +219,85 @@ defineExpose({ focusContent, autosize })
   background: var(--item-bg);
   color: var(--item-fg);
   box-shadow: var(--shadow-xs);
-  cursor: default;
+  /* FIX-M0005-14: anything that is not a field can be grabbed. */
+  cursor: grab;
   transition:
     box-shadow var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     opacity var(--duration-normal) var(--ease-standard),
     margin-left var(--duration-normal) var(--ease-standard);
+}
+/* Lift the card while its contrast note is showing, so the next card cannot cover it. */
+.item-card:has(.contrast-warning:hover, .contrast-warning:focus-visible) {
+  z-index: 2;
+}
+.gap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 14px;
+  color: var(--color-primary);
+  cursor: default;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.gap.before {
+  top: -11px;
+}
+.gap.after {
+  bottom: -11px;
+}
+.gap:hover {
+  opacity: 1;
+}
+/* Hidden (not just transparent) until pointed at, so the card's text stays only its own. */
+.gap > * {
+  visibility: hidden;
+}
+.gap:hover > * {
+  visibility: visible;
+}
+.gap-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--color-primary);
+}
+.gap-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+.gap-btn:hover {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+:global(.drag-active) .gap {
+  display: none;
+}
+@media (hover: none) {
+  .gap {
+    display: none;
+  }
 }
 .item-card.picker-open {
   /* Each card's .controls is its own stacking context (z-index 1); lift the whole card over later ones,
@@ -292,16 +416,45 @@ defineExpose({ focusContent, autosize })
   gap: var(--space-1);
   flex: none;
 }
-.text-swatch {
-  font-weight: var(--font-weight-bold);
-  font-size: var(--font-size-sm);
-  line-height: 1;
-}
 .contrast-warning {
+  position: relative;
   display: grid;
   place-items: center;
   width: 24px;
+  height: 34px;
+  border-radius: var(--radius-sm);
   color: var(--color-warning);
+  cursor: help;
+}
+.contrast-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 240px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-gray-900);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  text-align: left;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    visibility 0s linear var(--duration-fast);
+}
+.contrast-warning:hover .contrast-tip,
+.contrast-warning:focus-visible .contrast-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
 }
 
 @media (max-width: 640px) {
