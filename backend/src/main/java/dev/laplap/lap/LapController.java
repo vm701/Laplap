@@ -72,6 +72,12 @@ class LapController {
 		return laps.setVisibility(me.id(), id, body.visibility());
 	}
 
+	/** FIX-M0005-09: shows the saved changes of a published lap to everyone else. */
+	@PostMapping("/{id}/republish")
+	LapView republish(@AuthenticationPrincipal AuthUser me, @PathVariable long id) {
+		return laps.republish(me.id(), id);
+	}
+
 	@DeleteMapping("/{id}")
 	ResponseEntity<Void> delete(@AuthenticationPrincipal AuthUser me, @PathVariable long id) {
 		laps.delete(me.id(), id);

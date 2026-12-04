@@ -75,28 +75,38 @@ class NotificationRulesTest {
 	}
 
 	@Test
-	void contentChangesOfAPublishedLapNotifyAtMostHourly_FOLLOWEE_UPDATED() throws Exception {
+	void republishedChangesNotifyAtMostHourly_FOLLOWEE_UPDATED() throws Exception {
 		Browser alice = signedIn(mvc);
 		Browser bob = signedIn(mvc);
 		follow(bob, username(alice)).andExpect(status().isOk());
 		String a = key();
 		long lap = create(alice, "Plan", items(item(a, null, "One", 60))).get("id").asLong();
 
-		// Private laps and saves that change nothing notify nobody.
+		// Private laps and re-publishes that change nothing notify nobody.
 		save(alice, lap, "Plan v1", 0, items(item(a, null, "One", 60))).andExpect(status().isOk());
 		assertThat(count(bob, "FOLLOWEE_UPDATED")).isZero();
 		setVisibility(alice, lap, "PUBLISHED").andExpect(status().isOk());
-		save(alice, lap, "Plan v1", 1, items(item(a, null, "One", 60))).andExpect(status().isOk());
+		republish(alice, lap).andExpect(status().isOk());
 		assertThat(count(bob, "FOLLOWEE_UPDATED")).isZero();
 
+		// FIX-M0005-09: saving alone tells nobody; the re-publish does (at most hourly).
 		save(alice, lap, "Plan v2", 1, items(item(a, null, "One", 60))).andExpect(status().isOk());
+		assertThat(count(bob, "FOLLOWEE_UPDATED")).isZero();
+		republish(alice, lap).andExpect(status().isOk());
 		save(alice, lap, "Plan v3", 2, items(item(a, null, "One", 60))).andExpect(status().isOk());
+		republish(alice, lap).andExpect(status().isOk());
 		assertThat(count(bob, "FOLLOWEE_UPDATED")).isEqualTo(1);
 
 		jdbc.update("UPDATE notifications SET created_at = created_at - INTERVAL 61 MINUTE "
 				+ "WHERE lap_id = ? AND type = 'FOLLOWEE_UPDATED'", lap);
 		save(alice, lap, "Plan v4", 3, items(item(a, null, "One", 60))).andExpect(status().isOk());
+		republish(alice, lap).andExpect(status().isOk());
 		assertThat(count(bob, "FOLLOWEE_UPDATED")).isEqualTo(2);
+	}
+
+	private static org.springframework.test.web.servlet.ResultActions republish(Browser b, long id) throws Exception {
+		return b.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+			.post("/api/laps/{id}/republish", id));
 	}
 
 	@Test

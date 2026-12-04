@@ -31,13 +31,13 @@
 - [x] FIX-T0003-01
 
 ### 2. 재게시·편집기 툴바 (P0) — `fix/p0-republish`
-- [ ] FIX-M0005-09
-- [ ] FIX-M0005-11
-- [ ] FIX-M0005-05
-- [ ] FIX-M0005-06
-- [ ] FIX-M0005-07
-- [ ] FIX-M0005-10
-- [ ] FIX-C0002-01
+- [x] FIX-M0005-09
+- [x] FIX-M0005-11
+- [x] FIX-M0005-05
+- [x] FIX-M0005-06
+- [x] FIX-M0005-07
+- [x] FIX-M0005-10
+- [x] FIX-C0002-01
 
 ### 3. 세션 만료 (P0) — `fix/p0-session-expiry`
 - [ ] FIX-COM-02

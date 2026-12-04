@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
+import type { LapSource } from '@/api/community'
 import type { Lap, Visibility } from '@/api/laps'
 import { createHistory } from '@/lib/history'
 import {
@@ -39,6 +40,10 @@ export const useEditorStore = defineStore('editor', () => {
   const lapId = ref<number | null>(null)
   const version = ref(0)
   const visibility = ref<Visibility>('PRIVATE')
+  /** FIX-C0002-01: the original of a downloaded lap. */
+  const source = ref<LapSource | null>(null)
+  /** FIX-M0005-09: saved changes that the published copy does not have yet. */
+  const hasUnpublishedChanges = ref(false)
   const title = ref('')
   const items = shallowRef<EditorItem[]>([])
   const savedState = ref(serialize({ title: '', items: [] }))
@@ -100,6 +105,8 @@ export const useEditorStore = defineStore('editor', () => {
     lapId.value = null
     version.value = 0
     visibility.value = 'PRIVATE'
+    source.value = null
+    hasUnpublishedChanges.value = false
     load({ title: '', items: [] })
   }
 
@@ -107,6 +114,8 @@ export const useEditorStore = defineStore('editor', () => {
     lapId.value = lap.id
     version.value = lap.version
     visibility.value = lap.visibility
+    source.value = lap.source ?? null
+    hasUnpublishedChanges.value = lap.hasUnpublishedChanges ?? false
     load({ title: lap.title, items: lap.items })
   }
 
@@ -136,6 +145,12 @@ export const useEditorStore = defineStore('editor', () => {
 
   function setVisibility(v: Visibility) {
     visibility.value = v
+    // Publishing copies the saved content; a private lap has no published copy to be behind.
+    hasUnpublishedChanges.value = false
+  }
+
+  function setUnpublishedChanges(value: boolean) {
+    hasUnpublishedChanges.value = value
   }
 
   // --- edits ---
@@ -318,6 +333,9 @@ export const useEditorStore = defineStore('editor', () => {
     confirmLeave,
     version,
     visibility,
+    source,
+    hasUnpublishedChanges,
+    setUnpublishedChanges,
     title,
     items,
     selection,

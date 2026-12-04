@@ -52,6 +52,11 @@ class DownloadTest {
 	@Autowired
 	CommunityService community;
 
+	private static void republish(Browser b, long id) throws Exception {
+		b.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+			.post("/api/laps/{id}/republish", id)).andExpect(status().isOk());
+	}
+
 	private static Map<String, Object> colored(String key, String parentKey, String content, int sec) {
 		Map<String, Object> m = item(key, parentKey, content, sec);
 		m.put("bgColor", "#112233");
@@ -110,6 +115,9 @@ class DownloadTest {
 		Thread.sleep(5);
 		save(alice, id, "Tasks v2", version, items(item(a, null, "One", 60), item(key(), null, "Two", 30)))
 				.andExpect(status().isOk());
+		// FIX-M0005-09: a saved change is not the original's change until it is re-published.
+		assertThat(state(bob, id)).isEqualTo("DOWNLOADED");
+		republish(alice, id);
 		assertThat(state(bob, id)).isEqualTo("DOWNLOAD_AGAIN");
 
 		long second = read(download(bob, id).andExpect(status().isCreated())
@@ -137,6 +145,7 @@ class DownloadTest {
 		int version = read(alice.get("/api/laps/{id}", id)).get("version").asInt();
 		Thread.sleep(5);
 		save(alice, id, "Tasks v2", version, items(item(a, null, "One v2", 60))).andExpect(status().isOk());
+		republish(alice, id);
 		Thread.sleep(5);
 		long copyB = read(download(bob, id).andExpect(status().isCreated())).get("copiedLapId").asLong();
 		assertThat(state(bob, id)).isEqualTo("DOWNLOADED");

@@ -12,6 +12,7 @@ import ItemList from '@/components/editor/ItemList.vue'
 import PlayHistoryModal from '@/components/modals/PlayHistoryModal.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
 import { lapsApi, type Lap } from '@/api/laps'
+import { useAppModals } from '@/composables/useAppModals'
 import { useDialog } from '@/composables/useDialog'
 import { onlyModalsChanged } from '@/lib/modalRoute'
 import {
@@ -42,6 +43,7 @@ const modals = useModalStore()
 const overlay = useOverlayStore()
 const dialog = useDialog()
 const sidebar = inject(SIDEBAR_KEY, null)
+const { openLap, openProfile } = useAppModals()
 
 const scroller = ref<HTMLElement | null>(null)
 const itemList = ref<InstanceType<typeof ItemList> | null>(null)
@@ -377,6 +379,48 @@ async function toggleVisibility() {
   await syncUrl()
 }
 
+/**
+ * FIX-M0005-09: saving a published lap changes only this working copy; this separate step shows the saved
+ * version in the Community. Likes, comments and downloads stay.
+ */
+async function republish() {
+  if (busy.value || !published.value) return
+  if (editor.dirty) {
+    const choice = await dialog.choose(
+      'Save your changes before updating the published lap.',
+      [
+        { label: 'Cancel', value: 'cancel', variant: 'ghost' },
+        { label: 'Save', value: 'save', variant: 'primary' },
+      ],
+      { title: 'Unsaved changes', dismissValue: 'cancel' },
+    )
+    if (choice !== 'save' || !(await save({ navigate: false }))) return
+  }
+  if (!editor.hasUnpublishedChanges) return
+  const ok = await dialog.confirm(
+    'Everyone in the Community will see the version you saved.\nLikes, comments and downloads stay, and your followers will be notified.',
+    { title: 'Update the published lap?', confirmText: 'Update' },
+  )
+  if (!ok) return
+  busy.value = true
+  try {
+    const lap = await lapsApi.republish(editor.lapId!)
+    editor.setUnpublishedChanges(lap.hasUnpublishedChanges)
+    dialog.toast('The Community now shows your latest version.', { variant: 'success' })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) {
+      laps.forget(editor.lapId!)
+      await dialog.alert(DELETED_MESSAGE)
+      editor.skipLeaveGuard = true
+      await router.replace('/app/laps/new')
+      return
+    }
+    await dialog.alert(e instanceof Error ? e.message : 'Could not update the published lap.')
+  } finally {
+    busy.value = false
+  }
+}
+
 /** M0005-06 → P0001. Only for a lap that has been saved. */
 function openHistory() {
   if (editor.isNew || editor.lapId === null) return
@@ -544,57 +588,84 @@ onBeforeUnmount(() => {
   <div ref="scroller" class="editor-screen" @click="onBackgroundClick">
     <div class="editor" :class="{ 'with-toggle': sidebarHidden }">
       <header class="header">
-        <div class="title-block">
-          <input
-            :value="editor.title"
-            class="title-input"
-            placeholder="Type Title"
-            aria-label="Lap title"
-            :disabled="loading"
-            @input="onTitleInput"
-            @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
-          />
-          <p class="tagline">Make your own laps.</p>
-        </div>
-        <div class="actions">
-          <span class="status" :class="{ dirty: editor.dirty, saving }" role="status" aria-live="polite">
-            <span class="status-dot" />
-            {{ statusText }}
-          </span>
+        <!-- FIX-M0005-11: who can see it sits small above the title; the work buttons stay below it. -->
+        <div class="meta-row">
           <button
             type="button"
-            class="btn btn-ghost"
-            :disabled="editor.isNew"
-            :title="editor.isNew ? 'Save the lap to see its play history' : 'Play history'"
-            @click="openHistory"
-          >
-            <AppIcon name="history" :size="16" /> History
-          </button>
-          <button
-            type="button"
-            class="btn visibility"
+            class="btn btn-sm visibility"
             :class="published ? 'is-published' : 'btn-secondary'"
             :disabled="busy || loading"
             :aria-label="published ? 'Published — click to make private' : 'Private — click to publish'"
             @click="toggleVisibility"
           >
-            <AppIcon :name="published ? 'globe' : 'lock'" :size="16" />
+            <AppIcon :name="published ? 'globe' : 'lock'" :size="14" />
             {{ published ? 'Published' : 'Private' }}
           </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="saving || loading"
-            :title="`Save (${mod} S)`"
-            @click="save()"
-          >
-            <AppIcon name="save" :size="16" /> Save
-          </button>
-          <span class="play-wrap" :title="hasItems ? 'Play this lap' : 'Add at least one item to play'">
-            <button type="button" class="btn btn-primary play" :disabled="!hasItems || loading" @click="play">
-              <AppIcon name="play" :size="16" /> Play!
+          <Transition name="fade">
+            <span v-if="published && editor.hasUnpublishedChanges" class="unpublished">
+              <span class="unpublished-text">Saved changes aren't in the Community yet</span>
+              <button type="button" class="btn btn-sm btn-secondary republish" :disabled="busy" @click="republish">
+                <AppIcon name="refresh" :size="14" /> Update published
+              </button>
+            </span>
+          </Transition>
+        </div>
+        <input
+          :value="editor.title"
+          class="title-input"
+          placeholder="Make your own laps"
+          aria-label="Lap title"
+          spellcheck="false"
+          autocomplete="off"
+          :disabled="loading"
+          @input="onTitleInput"
+          @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+        />
+        <!-- FIX-C0002-01: where a downloaded lap came from, as C0002 shows it (C0002-07). -->
+        <p v-if="editor.source" class="source">
+          <AppIcon name="copy" :size="14" />
+          <template v-if="editor.source.available">
+            Based on
+            <button type="button" class="link" @click="openLap(editor.source.lapId!, editor.source.title ?? 'Lap')">
+              "{{ editor.source.title }}"
             </button>
+            by
+            <button type="button" class="link" @click="openProfile(editor.source.username ?? '')">
+              @{{ editor.source.username }}
+            </button>
+          </template>
+          <template v-else>Based on a lap that's no longer available</template>
+        </p>
+        <div class="actions">
+          <span class="status" :class="{ dirty: editor.dirty, saving }" role="status" aria-live="polite">
+            <span class="status-dot" />
+            {{ statusText }}
           </span>
+          <div class="actions-main">
+            <button
+              type="button"
+              class="btn btn-ghost"
+              :disabled="editor.isNew"
+              :title="editor.isNew ? 'Save the lap to see its play history' : 'Play history'"
+              @click="openHistory"
+            >
+              <AppIcon name="history" :size="16" /> History
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :disabled="saving || loading"
+              :title="`Save (${mod} S)`"
+              @click="save()"
+            >
+              <AppIcon name="save" :size="16" /> Save
+            </button>
+            <span class="play-wrap" :title="hasItems ? 'Play this lap' : 'Add at least one item to play'">
+              <button type="button" class="btn btn-primary play" :disabled="!hasItems || loading" @click="play">
+                <AppIcon name="play" :size="18" /> Play!
+              </button>
+            </span>
+          </div>
         </div>
       </header>
 
@@ -663,14 +734,37 @@ onBeforeUnmount(() => {
 }
 .header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.title-block {
-  flex: 1 1 320px;
-  min-width: 0;
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+}
+.btn-sm {
+  height: 30px;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-xs);
+}
+.unpublished {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-warning);
+}
+.unpublished-text::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
 }
 .title-input {
   width: 100%;
@@ -689,22 +783,48 @@ onBeforeUnmount(() => {
   outline: none;
   box-shadow: none;
 }
-.tagline {
-  margin-top: var(--space-1);
-  color: var(--color-text-muted);
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }
+.source .link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+.source .link:hover {
+  text-decoration: underline;
+}
+/* FIX-M0005-05: the buttons always sit on their own row below the title, so typing never moves them. */
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.actions-main {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+}
+/* FIX-M0005-10: History and Play! stay faded and unclickable while unavailable, without the "not allowed" cursor. */
+.actions-main .btn:disabled {
+  cursor: default;
 }
 .status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-right: var(--space-2);
+  min-width: 9rem;
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   white-space: nowrap;
@@ -733,11 +853,27 @@ onBeforeUnmount(() => {
   color: var(--color-success);
   border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
 }
+/* FIX-M0005-11: Play! is the main action. */
 .play {
-  padding: 0 var(--space-5);
+  height: 44px;
+  padding: 0 var(--space-6);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+.play:disabled {
+  box-shadow: none;
 }
 .play-wrap {
   display: inline-flex;
+}
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--duration-normal) var(--ease-standard);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 .toolbar {
   position: sticky;

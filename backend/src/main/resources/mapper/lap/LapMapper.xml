@@ -17,6 +17,8 @@
             <arg column="version" javaType="_int"/>
             <arg column="created_at" javaType="java.time.Instant"/>
             <arg column="updated_at" javaType="java.time.Instant"/>
+            <arg column="published_title" javaType="string"/>
+            <arg column="published_version" javaType="java.lang.Integer"/>
         </constructor>
     </resultMap>
 
@@ -37,7 +39,7 @@
 
     <sql id="lapColumns">
         id, user_id, title, visibility, published_at, content_updated_at, like_count, comment_count,
-        download_count, source_lap_id, version, created_at, updated_at
+        download_count, source_lap_id, version, created_at, updated_at, published_title, published_version
     </sql>
 
     <!-- laps -->
@@ -139,6 +141,58 @@
           AND deleted_at IS NULL
     </update>
 
+    <!--
+        FIX-M0005-09: copies the working title and version to the published copy (publish and re-publish).
+        published_content_at moves only when what others see really changes (C0002-05 "Download again").
+    -->
+    <update id="updatePublishedCopy">
+        UPDATE laps
+        SET published_content_at = IF(published_title &lt;=&gt; title AND NOT #{itemsChanged},
+                                      IFNULL(published_content_at, content_updated_at), CURRENT_TIMESTAMP(3)),
+            published_title = title,
+            published_version = version
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- lap_published_items (FIX-M0005-09) -->
+
+    <select id="findPublishedItems" resultMap="item">
+        SELECT id, lap_id, item_key, parent_item_key, sort_order, depth, content, duration_sec, bg_color, text_color
+        FROM lap_published_items
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+        ORDER BY sort_order
+    </select>
+
+    <update id="softDeletePublishedItems">
+        UPDATE lap_published_items
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+    <!-- Same reactivation rule as upsertItems: a key published before comes back on its old row (DB-04). -->
+    <insert id="upsertPublishedItems">
+        INSERT INTO lap_published_items (lap_id, item_key, parent_item_key, sort_order, depth, content,
+                                         duration_sec, bg_color, text_color)
+        VALUES
+        <foreach collection="items" item="i" separator=",">
+            (#{i.lapId}, #{i.itemKey}, #{i.parentItemKey}, #{i.sortOrder}, #{i.depth}, #{i.content},
+             #{i.durationSec}, #{i.bgColor}, #{i.textColor})
+        </foreach>
+        AS new
+        ON DUPLICATE KEY UPDATE
+            parent_item_key = new.parent_item_key,
+            sort_order = new.sort_order,
+            depth = new.depth,
+            content = new.content,
+            duration_sec = new.duration_sec,
+            bg_color = new.bg_color,
+            text_color = new.text_color,
+            deleted_at = NULL
+    </insert>
+
     <!-- lap_items -->
 
     <select id="findItems" resultMap="item">
@@ -203,6 +257,13 @@
 
     <update id="softDeleteAllItems">
         UPDATE lap_items
+        SET deleted_at = CURRENT_TIMESTAMP(3)
+        WHERE lap_id = #{lapId}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteAllPublishedItems">
+        UPDATE lap_published_items
         SET deleted_at = CURRENT_TIMESTAMP(3)
         WHERE lap_id = #{lapId}
           AND deleted_at IS NULL

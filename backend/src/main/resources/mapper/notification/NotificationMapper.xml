@@ -97,7 +97,7 @@
     <sql id="select">
         SELECT n.id, n.type, n.is_read, n.created_at,
                a.username AS actor_username, a.profile_image_key AS actor_image_key,
-               n.lap_id, l.title AS lap_title, l.user_id AS lap_owner_id, l.visibility AS lap_visibility,
+               n.lap_id, IF(l.visibility = 'PUBLISHED', IFNULL(l.published_title, l.title), l.title) AS lap_title, l.user_id AS lap_owner_id, l.visibility AS lap_visibility,
                (l.id IS NOT NULL AND l.deleted_at IS NOT NULL) AS lap_deleted,
                n.comment_id, c.content AS comment_content,
                (c.id IS NOT NULL AND c.deleted_at IS NOT NULL) AS comment_deleted

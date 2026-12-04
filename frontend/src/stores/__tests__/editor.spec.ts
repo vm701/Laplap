@@ -19,6 +19,8 @@ function lap(items: EditorItem[] = [], extra: Partial<Lap> = {}): Lap {
     commentCount: 0,
     downloadCount: 0,
     sourceLapId: null,
+    source: null,
+    hasUnpublishedChanges: false,
     items,
     ...extra,
   }

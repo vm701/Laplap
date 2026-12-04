@@ -34,6 +34,17 @@ public interface LapMapper {
 
 	int updateVisibility(@Param("id") long id, @Param("visibility") Visibility visibility);
 
+	/** FIX-M0005-09: the published title and version follow the working copy (publish, re-publish). */
+	int updatePublishedCopy(@Param("id") long id, @Param("itemsChanged") boolean itemsChanged);
+
+	// --- lap_published_items (FIX-M0005-09: what others see of a published lap) ---
+
+	List<LapItemRow> findPublishedItems(@Param("lapId") long lapId);
+
+	int softDeletePublishedItems(@Param("lapId") long lapId);
+
+	void upsertPublishedItems(@Param("items") List<LapItemRow> items);
+
 	// --- lap_items ---
 
 	List<LapItemRow> findItems(@Param("lapId") long lapId);
@@ -53,6 +64,8 @@ public interface LapMapper {
 	int softDeleteLap(@Param("id") long id);
 
 	int softDeleteAllItems(@Param("lapId") long lapId);
+
+	int softDeleteAllPublishedItems(@Param("lapId") long lapId);
 
 	int softDeletePlayHistoryItems(@Param("lapId") long lapId);
 

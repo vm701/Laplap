@@ -32,9 +32,18 @@
         </constructor>
     </resultMap>
 
+    <!--
+        FIX-M0005-09: a published lap is read as its published copy (title, content time); a private lap only its
+        owner can see, as the working copy (C0001).
+    -->
+    <sql id="publicTitle">IF(l.visibility = 'PUBLISHED', IFNULL(l.published_title, l.title), l.title)</sql>
+
     <sql id="lapColumns">
-        l.id, l.user_id, l.title, l.visibility, l.published_at, l.content_updated_at, l.like_count, l.comment_count,
-        l.download_count, l.source_lap_id, l.version, l.created_at, l.updated_at
+        l.id, l.user_id, <include refid="publicTitle"/> AS title, l.visibility, l.published_at,
+        IF(l.visibility = 'PUBLISHED', IFNULL(l.published_content_at, l.content_updated_at), l.content_updated_at)
+            AS content_updated_at,
+        l.like_count, l.comment_count, l.download_count, l.source_lap_id, l.version, l.created_at, l.updated_at,
+        l.published_title, l.published_version
     </sql>
 
     <!--
@@ -42,14 +51,14 @@
         the sort is chosen from a fixed list with <choose>, never spliced in (SEC-07).
     -->
     <select id="search" parameterType="dev.laplap.community.CommunitySearch" resultMap="communityLap">
-        SELECT l.id, l.title, l.published_at, l.like_count, l.comment_count, l.download_count,
-               u.username, u.profile_image_key
+        SELECT l.id, IFNULL(l.published_title, l.title) AS title, l.published_at, l.like_count, l.comment_count,
+               l.download_count, u.username, u.profile_image_key
         FROM laps l
         JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL
         WHERE l.visibility = 'PUBLISHED'
           AND l.deleted_at IS NULL
         <if test="titleLike != null">
-          AND l.title LIKE CONCAT('%', #{titleLike}, '%') ESCAPE '!'
+          AND IFNULL(l.published_title, l.title) LIKE CONCAT('%', #{titleLike}, '%') ESCAPE '!'
         </if>
         <if test="publisher != null">
           AND u.username = #{publisher}
@@ -106,7 +115,7 @@
     </select>
 
     <select id="findSource" resultMap="source">
-        SELECT l.id, l.title, l.visibility, u.username
+        SELECT l.id, <include refid="publicTitle"/> AS title, l.visibility, u.username
         FROM laps l
         JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL
         WHERE l.id = #{id}

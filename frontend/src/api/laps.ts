@@ -2,6 +2,7 @@
 import { api } from '@/utils/api'
 import type { EditorItem } from '@/lib/itemTree'
 import { toPayload } from '@/lib/itemTree'
+import type { LapSource } from '@/api/community'
 
 export type Visibility = 'PRIVATE' | 'PUBLISHED'
 
@@ -18,6 +19,10 @@ export interface Lap {
   commentCount: number
   downloadCount: number
   sourceLapId: number | null
+  /** C0002-07 / FIX-C0002-01: where a downloaded lap came from; null for a lap that is not a copy. */
+  source: LapSource | null
+  /** FIX-M0005-09: published, with saved changes that others do not see until it is re-published. */
+  hasUnpublishedChanges: boolean
   items: EditorItem[]
 }
 
@@ -60,6 +65,8 @@ export const lapsApi = {
     api.patch<{ visibility: Visibility; publishedAt: string | null }>(`/laps/${id}/visibility`, {
       visibility,
     }),
+  /** FIX-M0005-09: shows the saved changes of a published lap in the Community. */
+  republish: (id: number) => api.post<Lap>(`/laps/${id}/republish`),
   remove: (id: number) => api.delete<void>(`/laps/${id}`),
   recent: (from: string, to: string) =>
     api.get<{ items: LapSummary[] }>('/laps/recent', { query: { from, to } }),
