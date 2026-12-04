@@ -27,6 +27,9 @@ export const ICON_PATHS = {
   pause: 'M8 5v14M16 5v14',
   prev: 'M18 5v14L8 12zM6 5v14',
   next: 'M6 5v14l10-7zM18 5v14',
+  /* FIX-M0006-04: "go to the previous / next item" — a card with an arrow, not a seek symbol. */
+  itemPrev: 'M13 5h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 12H2M5 9l-3 3 3 3',
+  itemNext: 'M5 5h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 12h6M19 9l3 3-3 3',
   back: 'M19 12H5M11 18l-6-6 6-6',
   timer: 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
   chevron: 'M6 9l6 6 6-6',

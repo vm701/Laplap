@@ -18,6 +18,8 @@ const emit = defineEmits<{ lapMissing: [] }>()
 
 const dialog = useDialog()
 const open = ref<Set<number>>(new Set())
+/** FIX-P0001-01: rows stay rendered after the first opening, so closing can animate them away. */
+const rendered = ref<Set<number>>(new Set())
 const deleting = ref<number | null>(null)
 
 const list = useInfiniteList<PlayHistory>(async (cursor, signal) => {
@@ -32,7 +34,10 @@ const list = useInfiniteList<PlayHistory>(async (cursor, signal) => {
 function toggle(id: number) {
   const next = new Set(open.value)
   if (next.has(id)) next.delete(id)
-  else next.add(id)
+  else {
+    next.add(id)
+    if (!rendered.value.has(id)) rendered.value = new Set(rendered.value).add(id)
+  }
   open.value = next
 }
 
@@ -112,9 +117,11 @@ onMounted(() => void list.reset())
             <AppIcon name="trash" :size="16" />
           </button>
         </div>
-        <div :id="`play-${play.id}`" class="body" :hidden="!open.has(play.id)">
-          <div class="body-inner">
-            <PlayResultList v-if="open.has(play.id)" :rows="play.items" />
+        <div :id="`play-${play.id}`" class="body" :inert="!open.has(play.id)" :aria-hidden="!open.has(play.id)">
+          <div class="body-clip">
+            <div class="body-inner">
+              <PlayResultList v-if="rendered.has(play.id)" :rows="play.items" />
+            </div>
           </div>
         </div>
       </li>
@@ -158,10 +165,12 @@ onMounted(() => void list.reset())
   gap: var(--space-1);
   padding-right: var(--space-2);
 }
+/* FIX-P0001-02: fixed columns, so the ✓ · ✕ · – summary starts at the same place on every row whatever the
+   date or status text. */
 .summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: 12.75rem 6.75rem auto 1fr auto;
   flex: 1;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   min-width: 0;
@@ -179,9 +188,13 @@ onMounted(() => void list.reset())
 }
 .when {
   font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .status {
+  justify-self: start;
   padding: 2px 8px;
+  white-space: nowrap;
   border-radius: var(--radius-full);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
@@ -211,7 +224,7 @@ onMounted(() => void list.reset())
   color: var(--color-text-muted);
 }
 .total {
-  margin-left: auto;
+  justify-self: end;
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
@@ -229,14 +242,26 @@ onMounted(() => void list.reset())
 .delete:hover:not(:disabled) {
   color: var(--color-danger);
 }
-.body:not([hidden]) {
-  display: block;
-  animation: open var(--duration-normal) var(--ease-standard);
+/* FIX-P0001-01: open and close by animating the row height (0fr ↔ 1fr) and opacity — both ways. */
+.body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--duration-slow) var(--ease-standard),
+    opacity var(--duration-normal) var(--ease-standard);
 }
-@keyframes open {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
+.play.open .body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.body-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .body {
+    transition: none;
   }
 }
 .body-inner {
@@ -286,5 +311,13 @@ onMounted(() => void list.reset())
 }
 .sentinel {
   height: 1px;
+}
+@media (max-width: 560px) {
+  .summary {
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .when {
+    grid-column: 1 / -1;
+  }
 }
 </style>
