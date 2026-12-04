@@ -37,15 +37,24 @@ describe('modal stack in the URL (COM-06)', () => {
     expect(sharedDepth([me('laps')], [me('following')])).toBe(0)
   })
 
-  it('pushes on open, goes back on close only over its own push, replaces otherwise', () => {
-    expect(urlChange([], [lap(1)], false)).toBe('push')
-    expect(urlChange([lap(1)], [lap(1), user('alice')], false)).toBe('push')
-    expect(urlChange([lap(1), user('alice')], [lap(1)], true)).toBe('back')
+  it('pushes on open, goes back on close only over its own pushes, replaces otherwise', () => {
+    expect(urlChange([], [lap(1)], 0)).toEqual({ action: 'push' })
+    expect(urlChange([lap(1)], [lap(1), user('alice')], 0)).toEqual({ action: 'push' })
+    expect(urlChange([lap(1), user('alice')], [lap(1)], 1)).toEqual({ action: 'back', steps: 1 })
     // Opened from a link or a reload: there is no history entry of ours to go back over.
-    expect(urlChange([lap(1)], [], false)).toBe('replace')
-    expect(urlChange([me('laps')], [me('notifications')], true)).toBe('replace')
-    expect(urlChange([lap(1), lap(2)], [], true)).toBe('replace')
-    expect(urlChange([lap(1)], [lap(1)], true)).toBe('none')
+    expect(urlChange([lap(1)], [], 0)).toEqual({ action: 'replace' })
+    expect(urlChange([me('laps')], [me('notifications')], 1)).toEqual({ action: 'replace' })
+    expect(urlChange([lap(1)], [lap(1)], 1)).toEqual({ action: 'none' })
+  })
+
+  it('goes back over several entries when the stack returns to a deeper modal (FIX-T0002-01)', () => {
+    const deep = [me('following'), user('sd_star'), lap(34)]
+    expect(urlChange(deep, [me('following'), user('sd_star')], 2)).toEqual({ action: 'back', steps: 1 })
+    expect(urlChange([...deep, user('bob_99')], [me('following'), user('sd_star')], 3)).toEqual({ action: 'back', steps: 2 })
+    // More closed than we pushed (part of the stack came from a link): replace.
+    expect(urlChange([lap(1), lap(2)], [], 1)).toEqual({ action: 'replace' })
+    // The top modal swapped for another one (depth cap): replace.
+    expect(urlChange([lap(1), lap(2)], [lap(1), lap(3)], 2)).toEqual({ action: 'replace' })
   })
 
   it('tells a modal-only navigation from leaving the screen (M0005-21 guard)', () => {
