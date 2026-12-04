@@ -225,13 +225,11 @@ test.describe('FIX-M0003-05 / -06 / FIX-M0003-01 / -02 / FIX-M0002-03 sign-up an
     await expect(page.locator('input[type="password"]')).toHaveCount(0)
     await expect(page.getByText('No email needed')).toHaveCount(0)
 
+    // Sign-in alone keeps a real password field so Chrome can fill saved sign-ins (decision 2026-12-04).
     await page.goto('/signin')
-    await expect(page.locator('input[type="password"]')).toHaveCount(0)
-    expect(
-      await page
-        .locator('#signin-password')
-        .evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security')),
-    ).toBe('disc')
+    await expect(page.locator('#signin-username')).toHaveAttribute('autocomplete', 'username')
+    await expect(page.locator('#signin-password')).toHaveAttribute('type', 'password')
+    await expect(page.locator('#signin-password')).toHaveAttribute('autocomplete', 'current-password')
   })
 })
 
