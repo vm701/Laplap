@@ -460,3 +460,88 @@ test.describe('FIX-M0005-08 / -12 / -13 / -14 / -15 / -18 / -19 / -22 item editi
     )
   })
 })
+
+test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
+  test('a 20-character username is never cut off, even on narrow screens', async ({ page }) => {
+    // The widest characters a username can have.
+    const accounts = await runAccounts(PREFIX, ['wmwmwmwmwmwmwmwmwmwmwm'] as const)
+    const account = Object.values(accounts)[0]!
+    expect(account.username).toHaveLength(20)
+    await signInAs(page, account)
+    for (const [width, mobile] of [
+      [1440, false],
+      [901, false],
+      [390, true],
+      [320, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/app/laps/new')
+      if (mobile) await page.getByRole('button', { name: 'Open menu' }).click()
+      const name = page.locator('aside .username')
+      await expect(name).toBeVisible()
+      const shown = await name.evaluate((el) => {
+        const s = getComputedStyle(el)
+        const box = el.getBoundingClientRect()
+        const aside = el.closest('aside')!.getBoundingClientRect()
+        return {
+          text: (el as HTMLElement).innerText.replace(/\s/g, ''),
+          ellipsis: s.textOverflow === 'ellipsis',
+          clipped: el.scrollWidth > el.clientWidth + 1,
+          inside: box.left >= aside.left && box.right <= aside.right + 0.5,
+        }
+      })
+      expect(shown, `width ${width}`).toEqual({
+        text: account.username,
+        ellipsis: false,
+        clipped: false,
+        inside: true,
+      })
+    }
+  })
+
+  test('logo stays put, the sidebar can be resized within limits, Sign out is visible', async ({
+    page,
+  }) => {
+    const { side } = await runAccounts(PREFIX, ['side'] as const)
+    await signInAs(page, side)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/app/laps/new')
+    await page.waitForTimeout(800)
+
+    // FIX-M0005-01
+    const logo = page.locator('aside .brand')
+    expect(await logo.evaluate((el) => el.tagName)).not.toBe('A')
+    await logo.click()
+    await expect(page).toHaveURL(/\/app\/laps\/new/)
+
+    // FIX-M0005-03
+    const aside = page.locator('aside')
+    const handle = page.getByRole('separator', { name: 'Resize sidebar' })
+    const widthOf = async () => (await aside.boundingBox())!.width
+    const dragBy = async (dx: number) => {
+      const h = (await handle.boundingBox())!
+      await page.mouse.move(h.x + h.width / 2, h.y + 200)
+      await page.mouse.down()
+      await page.mouse.move(h.x + h.width / 2 + dx / 2, h.y + 200)
+      await page.mouse.move(h.x + h.width / 2 + dx, h.y + 200)
+      await page.mouse.up()
+    }
+    const start = await widthOf()
+    await dragBy(80)
+    expect(await widthOf()).toBeCloseTo(start + 80, 0)
+    await dragBy(-1000)
+    expect(await widthOf()).toBe(248)
+    await dragBy(2000)
+    expect(await widthOf()).toBe(440)
+    await page.setViewportSize({ width: 960, height: 800 })
+    await expect.poll(widthOf).toBe(360) // the work area keeps at least 600 px
+    await page.reload()
+    await expect.poll(widthOf).toBe(360)
+    await handle.dblclick()
+    await expect.poll(widthOf).toBe(272)
+
+    // FIX-M0005-04
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page).toHaveURL(/\/signin/)
+  })
+})

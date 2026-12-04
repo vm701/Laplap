@@ -3,7 +3,8 @@
  * Sidebar of the app screens (8.1): profile and sign-out (SB-01, SB-08), New lap and Community (SB-03),
  * my laps of the last 7 local days grouped by date (SB-04) with a delete menu (SB-05), and View all (SB-06).
  * The username opens my profile (T0001, SB-01); the badge next to it counts unread notifications and opens
- * T0004 (SB-02). Sign out lives in the ⋯ menu.
+ * T0004 (SB-02). FIX-M0005-04: Sign out is a labelled button at the bottom, not hidden in a ⋯ menu.
+ * FIX-M0005-01: the logo is not a link here. FIX-M0005-02: the username is never cut off (it wraps instead).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -36,7 +37,6 @@ const dialog = useDialog()
 const route = useRoute()
 const router = useRouter()
 
-const profileOpen = ref(false)
 const menuFor = ref<number | null>(null)
 const deleting = ref<number | null>(null)
 
@@ -53,7 +53,6 @@ watch(
 )
 
 function openProfile(tab: 'laps' | 'notifications') {
-  profileOpen.value = false
   emit('navigate')
   openMe(tab)
 }
@@ -62,10 +61,7 @@ const currentLapId = computed(() => (route.name === 'lap-edit' ? Number(route.pa
 
 function onDocumentPointerDown(event: PointerEvent) {
   const target = event.target as HTMLElement
-  if (!target.closest('[data-menu]')) {
-    profileOpen.value = false
-    menuFor.value = null
-  }
+  if (!target.closest('[data-menu]')) menuFor.value = null
 }
 
 onMounted(() => {
@@ -80,7 +76,6 @@ function openAll() {
 }
 
 async function signOut() {
-  profileOpen.value = false
   if (!(await editor.confirmLeave())) return
   editor.skipLeaveGuard = true
   await auth.signOut()
@@ -123,7 +118,7 @@ async function remove(lap: LapSummary) {
 <template>
   <aside class="sidebar" aria-label="Sidebar">
     <div class="top">
-      <RouterLink to="/" class="brand">Laplap</RouterLink>
+      <span class="brand">Laplap</span>
       <button
         type="button"
         class="icon-btn"
@@ -135,7 +130,7 @@ async function remove(lap: LapSummary) {
       </button>
     </div>
 
-    <div v-if="auth.user" class="profile" data-menu>
+    <div v-if="auth.user" class="profile">
       <button type="button" class="profile-btn" title="My profile" @click="openProfile('laps')">
         <UserAvatar :username="auth.user.username" :image-url="auth.user.profileImageUrl" :size="32" />
         <span class="username">{{ auth.user.username }}</span>
@@ -152,24 +147,6 @@ async function remove(lap: LapSummary) {
           {{ badge }}
         </span>
       </button>
-      <button
-        type="button"
-        class="icon-btn"
-        aria-label="More"
-        title="More"
-        :aria-expanded="profileOpen"
-        aria-haspopup="menu"
-        @click="profileOpen = !profileOpen"
-      >
-        <AppIcon name="more" :size="18" />
-      </button>
-      <Transition name="menu">
-        <div v-if="profileOpen" class="menu profile-menu" role="menu">
-          <button type="button" role="menuitem" class="menu-item" @click="signOut">
-            <AppIcon name="logout" :size="16" /> Sign out
-          </button>
-        </div>
-      </Transition>
     </div>
 
     <nav class="nav">
@@ -233,6 +210,9 @@ async function remove(lap: LapSummary) {
     <button type="button" class="view-all" @click="openAll">
       <AppIcon name="list" /> View all
     </button>
+    <button v-if="auth.user" type="button" class="sign-out" @click="signOut">
+      <AppIcon name="logout" /> Sign out
+    </button>
   </aside>
 </template>
 
@@ -257,6 +237,8 @@ async function remove(lap: LapSummary) {
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.02em;
   color: var(--color-text);
+  cursor: default;
+  user-select: none;
 }
 .profile {
   position: relative;
@@ -320,10 +302,10 @@ async function remove(lap: LapSummary) {
 .username {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-weight: var(--font-weight-semibold);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  /* FIX-M0005-02: never "…" — a very wide name breaks onto a second line instead. */
+  overflow-wrap: anywhere;
 }
 .menu {
   position: absolute;
@@ -334,11 +316,6 @@ async function remove(lap: LapSummary) {
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-md);
-}
-.profile-menu {
-  top: calc(100% + 4px);
-  left: var(--space-2);
-  right: var(--space-2);
 }
 .menu-item {
   display: flex;
@@ -507,6 +484,26 @@ async function remove(lap: LapSummary) {
 }
 .view-all:hover {
   color: var(--color-primary);
+}
+.sign-out {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+.sign-out:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 .menu-enter-active,
 .menu-leave-active {

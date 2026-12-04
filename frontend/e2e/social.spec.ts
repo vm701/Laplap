@@ -653,8 +653,7 @@ test('T0001-01 T0002-01 T0003-01 long lists load more on scroll (seed accounts, 
     topDialog(page).locator('.panel li').first().getByRole('button', { name: 'Unfollow' }),
   ).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.locator('aside button[aria-label=More]').click()
-  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.locator('aside').getByRole('button', { name: 'Sign out' }).click() // FIX-M0005-04
   await page.waitForURL((u) => !u.pathname.startsWith('/app'))
   await signInSeed(page, 'sd_star')
   await page.locator('aside .profile-btn').click()
@@ -952,8 +951,7 @@ test('DEL-03 a lap deleted while the list is open: message, modal closes, list r
     title: `${tag} private`,
     items: [item('x')],
   })
-  await page.locator('aside button[aria-label=More]').click()
-  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await page.locator('aside').getByRole('button', { name: 'Sign out' }).click() // FIX-M0005-04
   await page.waitForURL((u) => !u.pathname.startsWith('/app'))
   await signInAs(page, 'a')
   await page.locator('aside .profile-btn').click()
