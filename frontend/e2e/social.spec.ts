@@ -424,9 +424,13 @@ test('C0002-06 comments in the modal: post on top, reply chip, mention, View mor
 
   // Reply to a reply: chip, then @mention in front, same thread.
   await thread.locator('ul.replies > li').nth(3).getByRole('button', { name: 'Reply' }).click()
-  await expect(d.getByText(`Replying to @${accounts.a.username}`)).toBeVisible()
-  await d.getByRole('textbox', { name: 'Comment', exact: true }).fill('answering A')
-  await d.getByRole('button', { name: 'Post' }).click()
+  // FIX-C0002-04: the reply box opens right under that reply.
+  const replyBox = thread.locator('ul.replies > li').nth(3).locator('form.composer.inline')
+  await expect(replyBox.getByText(`Replying to @${accounts.a.username}`)).toBeVisible()
+  await replyBox
+    .getByRole('textbox', { name: `Reply to @${accounts.a.username}` })
+    .fill('answering A')
+  await replyBox.getByRole('button', { name: 'Reply', exact: true }).click()
   const mine = thread.locator('ul.replies > li').last()
   await expect(mine).toContainText(`@${accounts.a.username} answering A`)
   await expect(mine.getByRole('button', { name: `@${accounts.a.username}` })).toBeVisible()

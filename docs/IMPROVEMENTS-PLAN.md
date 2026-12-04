@@ -113,10 +113,10 @@
 - [x] FIX-COM-03
 
 ### 10. 랩 상세·댓글 — `fix/lap-detail`
-- [ ] FIX-C0001-01
-- [ ] FIX-C0002-02
-- [ ] FIX-C0002-03
-- [ ] FIX-C0002-04
+- [x] FIX-C0001-01
+- [x] FIX-C0002-02
+- [x] FIX-C0002-03
+- [x] FIX-C0002-04
 
 ## 문서 갱신 (각 묶음에서 함께)
 - `docs/REQUIREMENTS.md`: IMPROVEMENTS 7장의 항목을 고친다.
