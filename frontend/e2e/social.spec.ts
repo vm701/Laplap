@@ -349,7 +349,8 @@ test('C0002-02 my own published lap: Edit, like and download disabled, my name i
   await expect(d.locator('button.stat.like')).toBeDisabled()
   await expect(d.getByRole('button', { name: 'Download' })).toBeDisabled()
   await expect(d.getByRole('button', { name: accounts.a.username })).toHaveCount(0)
-  await expect(d.locator('.byline span.author')).toHaveText(accounts.a.username)
+  // The avatar initial sits inside the same span, so only the name at the end is compared.
+  await expect(d.locator('.byline span.author')).toHaveText(new RegExp(`(^|\\s)${accounts.a.username}$`))
   await d.getByRole('textbox', { name: 'Comment', exact: true }).fill('Owner comment')
   await d.getByRole('button', { name: 'Post' }).click()
   await expect(d.locator('.comment').first()).toContainText('Owner comment')

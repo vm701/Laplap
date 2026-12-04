@@ -38,6 +38,8 @@ function onLap(n: AppNotification) {
 }
 
 let stop: (() => void) | null = null
+/** Set when the tab closes before it finished loading: it must not mark itself open afterwards. */
+let unmounted = false
 
 onMounted(async () => {
   stop = store.onNotification((n) => {
@@ -46,6 +48,7 @@ onMounted(async () => {
   })
   // The list is loaded first so it still shows what was unread, then everything is marked read.
   await list.reset()
+  if (unmounted) return
   for (const n of list.items.value) if (!n.read) fresh.value.add(n.id)
   try {
     await store.openTab()
@@ -55,6 +58,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   stop?.()
   store.closeTab()
 })

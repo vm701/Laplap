@@ -108,7 +108,7 @@ const steps = [
           </g>
         </svg>
         <div class="hero-copy">
-          <p class="eyebrow">A lap = a list where every item has a time limit</p>
+          <p class="eyebrow">Time-boxed practice, made visible</p>
           <h1 class="hero-title">Know your <span class="accent">time.</span></h1>
           <p class="hero-sub">
             <span>Turn what you need to do into a lap.</span>
