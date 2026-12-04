@@ -213,8 +213,9 @@ Every endpoint needs a session. A lap the caller may not see (someone else's pri
 | `POST /api/laps/{id}/download` | — | `201 { copiedLapId, downloadCount, downloadState }` | 403 `OWN_LAP`, 404, 409 `ALREADY_DOWNLOADED` |
 
 Rules:
-- List: `PUBLISHED` laps only (M0007-01). `title` is a case-insensitive substring; `publisher` is an exact
-  username (a leading `@` is ignored); `from`/`to` are a half-open UTC range of `publishedAt` (TZ-04). Order is
+- List: `PUBLISHED` laps only (M0007-01). `title` is a case-insensitive substring; `publisher` is a
+  case-insensitive substring of the username too (FIX-M0007-04; a leading `@` is ignored; `%`, `_` and `!` match
+  literally); `from`/`to` are a half-open UTC range of `publishedAt` (TZ-04). Order is
   the counter (when sorted by one), then `publishedAt`, then `id`, all descending (M0007-03). Default size 20.
 - Detail: the owner sees any of their laps; others see published laps only.
 - `source` points at the lap right above (C0002-07). When it was deleted or is private: `{ "available": false }`

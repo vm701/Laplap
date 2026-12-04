@@ -5,7 +5,9 @@
  * 20 at a time with infinite scroll (M0007-04). A row opens C0002; its username opens C0003 (M0007-06).
  */
 import { computed, inject, onMounted, ref, triggerRef } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import DateField from '@/components/ui/DateField.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
@@ -53,13 +55,23 @@ const list = useInfiniteList<CommunityLap>((cursor, signal) =>
 function search() {
   if (rangeError.value) return
   applied.value = { ...form.value }
-  void list.reset()
+  void list.refresh()
 }
 
 function setSort(value: CommunitySort) {
   if (sort.value === value) return
   sort.value = value
-  void list.reset()
+  void list.refresh()
+}
+
+/** FIX-M0007-01: everything back to how Community looks when you first come in. */
+const pristine = computed(
+  () => sort.value === 'LATEST' && !filtered.value && Object.values(form.value).every((v) => v === ''),
+)
+function resetAll() {
+  form.value = { title: '', publisher: '', from: '', to: '' }
+  sort.value = 'LATEST'
+  search()
 }
 
 function clearFilters() {
@@ -118,14 +130,17 @@ onMounted(() => void list.reset())
         </label>
         <label class="field">
           <span>Published from</span>
-          <input v-model="form.from" class="input" type="date" :max="form.to || undefined" />
+          <DateField v-model="form.from" :max="form.to || undefined" />
         </label>
         <label class="field">
           <span>to</span>
-          <input v-model="form.to" class="input" type="date" :min="form.from || undefined" />
+          <DateField v-model="form.to" :min="form.from || undefined" />
         </label>
         <button type="submit" class="btn btn-primary search-btn" :disabled="!!rangeError">
           <AppIcon name="search" :size="16" /> Search
+        </button>
+        <button type="button" class="btn btn-ghost reset-btn" :disabled="pristine" @click="resetAll">
+          <AppIcon name="refresh" :size="16" /> Reset
         </button>
         <p v-if="rangeError" class="field-error full">{{ rangeError }}</p>
       </form>
@@ -146,7 +161,7 @@ onMounted(() => void list.reset())
         </div>
       </div>
 
-      <div class="results" aria-live="polite">
+      <div class="results" :class="{ stale: list.refreshing.value }" aria-live="polite" :aria-busy="list.loading.value">
         <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="6" :height="72" />
 
         <div v-else-if="list.loadedOnce.value && list.items.value.length === 0 && !list.error.value" class="empty">
@@ -191,7 +206,7 @@ onMounted(() => void list.reset())
           <p>{{ list.error.value }}</p>
           <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
         </div>
-        <p v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</p>
+        <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value && !list.refreshing.value" />
         <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
       </div>
     </div>
@@ -244,10 +259,11 @@ h1 {
 .field.grow {
   flex: 1 1 220px;
 }
-.field .input {
+.field .input,
+.field :deep(.input) {
   height: 38px;
 }
-.field input[type='date'] {
+.field .date-field {
   width: 150px;
 }
 .field input[type='search']:not(.with-icon input) {
@@ -425,10 +441,17 @@ h1 {
 .error p {
   color: var(--color-danger);
 }
-.more {
-  text-align: center;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+/* COM-03: a new search or sort keeps the old rows (faded) until the new ones are there. */
+.results {
+  transition: opacity var(--duration-normal) var(--ease-standard);
+}
+.results.stale {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.reset-btn {
+  height: 38px;
+  gap: var(--space-1);
 }
 .sentinel {
   height: 1px;
@@ -442,7 +465,7 @@ h1 {
     padding-left: var(--space-4);
   }
   .field,
-  .field input[type='date'],
+  .field .date-field,
   .field input[type='search']:not(.with-icon input) {
     width: 100%;
     flex: 1 1 100%;

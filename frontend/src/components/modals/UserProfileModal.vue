@@ -5,6 +5,7 @@
  * opens C0002 (C0003-03). My own username never gets here: it opens T0001 (C0003-04).
  */
 import { computed, onMounted, ref, triggerRef } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
@@ -155,7 +156,7 @@ onMounted(load)
         <p>{{ list.error.value }}</p>
         <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
       </div>
-      <div v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</div>
+      <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value" />
       <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
     </template>
   </div>

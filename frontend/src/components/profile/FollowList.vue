@@ -4,6 +4,7 @@
  * Following: Unfollow (T0002-03). Followers: Follow back, or Following, which asks before unfollowing (T0003-02).
  */
 import { onMounted, ref, triggerRef } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
@@ -116,7 +117,7 @@ onMounted(() => void list.reset())
       <p>{{ list.error.value }}</p>
       <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
     </div>
-    <div v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</div>
+    <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value" />
     <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
   </div>
 </template>

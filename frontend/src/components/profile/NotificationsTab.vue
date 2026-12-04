@@ -5,6 +5,7 @@
  * `@user` opens C0003; `@lap` opens C0002, or only says the lap is gone or private (T0004-03).
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
@@ -96,7 +97,7 @@ onBeforeUnmount(() => {
       <p>{{ list.error.value }}</p>
       <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
     </div>
-    <div v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</div>
+    <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value" />
     <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
   </div>
 </template>

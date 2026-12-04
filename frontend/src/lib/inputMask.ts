@@ -85,3 +85,22 @@ export function maskSecurityCode(raw: string): string {
 export function isCompleteSecurityCode(text: string): boolean {
   return /^[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(text)
 }
+
+// --- Date: YYYY-MM-DD (FIX-M0007-03) -----------------------------------------------------------------------
+
+/** What a date field shows for typed or pasted text: digits only, hyphens added after the year and month. */
+export function maskDate(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 8)
+  if (d.length <= 4) return d
+  if (d.length <= 6) return `${d.slice(0, 4)}-${d.slice(4)}`
+  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`
+}
+
+/** True for a real calendar date written as YYYY-MM-DD (no 2026-02-30). */
+export function isValidDate(text: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  if (!m) return false
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (y < 1000 || mo < 1 || mo > 12 || d < 1) return false
+  return d <= new Date(Date.UTC(y, mo, 0)).getUTCDate()
+}

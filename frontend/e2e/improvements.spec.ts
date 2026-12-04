@@ -655,3 +655,125 @@ test.describe('FIX-M0006-01…06 / FIX-P0001-01 / -02 play and history', () => {
     expect(await height()).toBe(0)
   })
 })
+
+test.describe('FIX-M0007-01…04 / FIX-P0002-01…03 / FIX-T0001-01 / -02 / FIX-C0003-01 lists', () => {
+  test('community: partial publisher, YYYY-MM-DD dates, reset, spinner while more loads', async ({
+    page,
+  }) => {
+    clearRateLimits()
+    await signInUi(page, 'sd_fan')
+    await expect(page).toHaveURL(/\/app\//)
+    await page.goto('/app/community')
+    const rows = page.locator('.rows > li')
+    await expect(rows.first()).toBeVisible()
+    const firstTitles = (await rows.locator('.title').allInnerTexts()).slice(0, 10)
+
+    // FIX-M0007-04: part of the name is enough.
+    await page.getByPlaceholder('username').fill('bul')
+    await page.getByRole('button', { name: 'Search' }).click()
+    await expect(rows.first().locator('.author')).toContainText('sd_bulk')
+    expect(new Set(await rows.locator('.author').allInnerTexts()).size).toBe(1)
+
+    // FIX-M0007-03: the date reads YYYY-MM-DD whatever the browser language; digits only.
+    const from = page.getByLabel('Published from', { exact: true })
+    await expect(from).toHaveAttribute('placeholder', 'YYYY-MM-DD')
+    await from.pressSequentially('2026a1204')
+    await expect(from).toHaveValue('2026-12-04')
+    await from.fill('')
+
+    // FIX-M0007-01: Reset brings back the first view (all laps, Latest).
+    await page.getByRole('radio', { name: 'Most liked' }).click()
+    await page.getByRole('button', { name: 'Reset' }).click()
+    await expect(page.getByPlaceholder('username')).toHaveValue('')
+    await expect(page.getByRole('radio', { name: 'Latest' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await expect
+      .poll(async () => (await rows.locator('.title').allInnerTexts()).slice(0, 10))
+      .toEqual(firstTitles)
+    await expect(page.getByRole('button', { name: 'Reset' })).toBeDisabled()
+
+    // FIX-M0007-02: 100+ published laps; the next page shows a spinner, not text, while it loads.
+    await page.route('**/api/community/laps?*cursor=*', async (route) => {
+      await new Promise((r) => setTimeout(r, 800))
+      await route.continue()
+    })
+    const before = await rows.count()
+    expect(before % 20).toBe(0) // whole pages of 20
+    await page.locator('.sentinel').scrollIntoViewIfNeeded()
+    await expect(page.getByRole('status', { name: 'Loading more' })).toBeVisible()
+    await expect(page.getByText('Loading…')).toHaveCount(0)
+    await expect.poll(() => rows.count()).toBeGreaterThan(before)
+  })
+
+  test('view all: no autofocus, Reset, status changes keep the rows until the new ones arrive', async ({
+    page,
+  }) => {
+    clearRateLimits()
+    await signInUi(page, 'sd_maker')
+    await expect(page).toHaveURL(/\/app\//)
+    await page.goto('/app/laps/new')
+    await page.getByRole('button', { name: 'View all' }).click()
+    const dialog = page.getByRole('dialog', { name: 'All laps' })
+    await expect(dialog.locator('.lap').first()).toBeVisible()
+    // FIX-P0002-01
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).not.toBe(
+      'Title',
+    )
+
+    // FIX-P0002-03: switching the status never empties the list or shows skeletons in between.
+    await page.route('**/api/laps?*', async (route) => {
+      await new Promise((r) => setTimeout(r, 600))
+      await route.continue()
+    })
+    await dialog.getByRole('radio', { name: 'Published' }).click()
+    await expect(dialog.locator('.results.stale')).toBeVisible()
+    expect(await dialog.locator('.lap').count()).toBeGreaterThan(0)
+    await expect(dialog.locator('.skeleton')).toHaveCount(0)
+    await expect(dialog.locator('.results.stale')).toHaveCount(0)
+    await expect(dialog.locator('.badge.private')).toHaveCount(0)
+
+    // FIX-P0002-02 / FIX-M0007-03
+    await expect(dialog.getByLabel('From', { exact: true })).toHaveAttribute(
+      'placeholder',
+      'YYYY-MM-DD',
+    )
+    await dialog.getByRole('button', { name: 'Reset' }).click()
+    await expect(dialog.getByRole('radio', { name: 'All' })).toHaveAttribute('aria-checked', 'true')
+    await expect(dialog.locator('.badge.private').first()).toBeVisible()
+  })
+
+  test('profile: tabs slide, lap rows are roomier', async ({ page }) => {
+    clearRateLimits()
+    await signInUi(page, 'sd_maker')
+    await expect(page).toHaveURL(/\/app\//)
+    await page.goto('/app/laps/new?m=me.laps')
+    const dialog = page.locator('[role="dialog"][aria-modal="true"]').last()
+    const row = dialog.locator('.row.row-btn').first()
+    await expect(row).toBeVisible()
+    // FIX-T0001-02
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(54) // was about 40
+
+    // FIX-T0001-01: the underline moves to the new tab, and for a moment both tabs are on screen.
+    const indicator = dialog.locator('.indicator')
+    const x0 = (await indicator.boundingBox())!.x
+    await dialog.getByRole('tab', { name: 'Following' }).click()
+    await expect.poll(async () => dialog.locator('.panel > *').count()).toBe(2)
+    await expect.poll(async () => (await indicator.boundingBox())!.x).toBeGreaterThan(x0 + 20)
+    const tab = (await dialog.getByRole('tab', { name: 'Following' }).boundingBox())!
+    await expect
+      .poll(async () => Math.round((await indicator.boundingBox())!.x))
+      .toBe(Math.round(tab.x))
+
+    // FIX-C0003-01: another user's published laps.
+    await page.goto('/app/community?m=user.sd_bulk')
+    const published = page
+      .locator('[role="dialog"][aria-modal="true"]')
+      .last()
+      .locator('.row.row-btn')
+      .first()
+    await expect(published).toBeVisible()
+    expect((await published.boundingBox())!.height).toBeGreaterThanOrEqual(54)
+  })
+})

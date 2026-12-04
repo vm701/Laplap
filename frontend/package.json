@@ -16,7 +16,8 @@
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write src/",
     "e2e": "playwright test",
-    "seed": "node e2e/seed/seed.ts"
+    "seed": "node e2e/seed/seed.ts",
+    "seed:community": "node e2e/seed/seed-community.ts"
   },
   "dependencies": {
     "papaparse": "^5.7.1",

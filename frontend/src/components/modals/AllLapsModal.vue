@@ -5,8 +5,10 @@
  * the modal and opens it in the editor (P0002-03).
  */
 import { computed, onMounted, ref, watch } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import DateField from '@/components/ui/DateField.vue'
 import { lapsApi, type LapSummary, type Visibility } from '@/api/laps'
 import { useCurrentModal } from '@/components/modal/modalContext'
 import { useInfiniteList } from '@/composables/useInfiniteList'
@@ -54,9 +56,10 @@ watch([fromDate, toDate, status], search)
 function search() {
   if (titleTimer) clearTimeout(titleTimer)
   if (rangeError.value) return
-  void list.reset()
+  void list.refresh()
 }
 
+/** FIX-P0002-02: back to how the list looked when it was opened. */
 function clearFilters() {
   title.value = ''
   fromDate.value = ''
@@ -81,16 +84,16 @@ onMounted(() => void list.reset())
     <form class="filters" role="search" @submit.prevent="search">
       <label class="search">
         <AppIcon name="search" :size="16" />
-        <input v-model="title" class="input" type="search" placeholder="Search by title" maxlength="100" aria-label="Title" autofocus />
+        <input v-model="title" class="input" type="search" placeholder="Search by title" maxlength="100" aria-label="Title" />
       </label>
       <div class="row">
         <label class="date">
           <span>From</span>
-          <input v-model="fromDate" class="input" type="date" :max="toDate || undefined" />
+          <DateField v-model="fromDate" :max="toDate || undefined" />
         </label>
         <label class="date">
           <span>To</span>
-          <input v-model="toDate" class="input" type="date" :min="fromDate || undefined" />
+          <DateField v-model="toDate" :min="fromDate || undefined" />
         </label>
         <div class="segmented" role="radiogroup" aria-label="Status">
           <button
@@ -105,11 +108,14 @@ onMounted(() => void list.reset())
             {{ option === 'ALL' ? 'All' : option === 'PRIVATE' ? 'Private' : 'Published' }}
           </button>
         </div>
+        <button type="button" class="btn btn-ghost reset" :disabled="!filtered" @click="clearFilters">
+          <AppIcon name="refresh" :size="14" /> Reset
+        </button>
       </div>
       <p v-if="rangeError" class="field-error">{{ rangeError }}</p>
     </form>
 
-    <div class="results" aria-live="polite">
+    <div class="results" :class="{ stale: list.refreshing.value }" aria-live="polite" :aria-busy="list.loading.value">
       <template v-if="!list.loadedOnce.value && list.loading.value">
         <div v-for="n in 6" :key="n" class="skeleton" :style="{ width: `${90 - n * 6}%` }" />
       </template>
@@ -141,7 +147,7 @@ onMounted(() => void list.reset())
         <p>{{ list.error.value }}</p>
         <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
       </div>
-      <div v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</div>
+      <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value && !list.refreshing.value" />
       <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
     </div>
   </div>
@@ -153,6 +159,19 @@ onMounted(() => void list.reset())
   flex-direction: column;
   gap: var(--space-4);
   min-height: 50vh;
+}
+/* FIX-P0002-03: while a filter change loads, the old rows stay and fade a little, then the new ones fade in. */
+.results {
+  transition: opacity var(--duration-normal) var(--ease-standard);
+}
+.results.stale {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.reset {
+  height: 36px;
+  gap: var(--space-1);
+  white-space: nowrap;
 }
 .filters {
   position: sticky;
@@ -189,7 +208,7 @@ onMounted(() => void list.reset())
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
-.date .input {
+.date :deep(.input) {
   width: 160px;
   height: 38px;
 }
@@ -324,7 +343,7 @@ ul {
   .segmented {
     margin-left: 0;
   }
-  .date .input {
+  .date :deep(.input) {
     width: 140px;
   }
 }

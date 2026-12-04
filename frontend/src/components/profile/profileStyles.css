@@ -19,6 +19,14 @@
 .row:hover {
   background: var(--color-surface-sunken);
 }
+/* FIX-T0001-02 / FIX-C0003-01: lap rows (My laps, Published laps) get more room — taller, and a little apart. */
+.row.row-btn {
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+}
+.list:has(> li > .row.row-btn) {
+  gap: var(--space-2);
+}
 .row-btn {
   display: flex;
   flex: 1;
