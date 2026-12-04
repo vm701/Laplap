@@ -2,6 +2,7 @@
 // No screenshots or traces: screenshots are taken only when the user asks for verification.
 import type { Page } from '@playwright/test'
 import { expect, signInUi, test } from './support/fixtures.ts'
+import { ApiClient } from './support/api.ts'
 import { runAccounts, type RunAccount } from './support/accounts.ts'
 import { clearRateLimits, deleteRedisKeys, readDotEnv } from './support/local.ts'
 
@@ -543,5 +544,114 @@ test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
     // FIX-M0005-04
     await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/signin/)
+  })
+})
+
+test.describe('FIX-M0006-01…06 / FIX-P0001-01 / -02 play and history', () => {
+  test('controls, timer, title, finish screen, history rows', async ({ page }) => {
+    const { player } = await runAccounts(PREFIX, ['player'] as const)
+    const api = new ApiClient()
+    await api.signIn(player.username, player.password)
+    const lap = await api.call<{ id: number }>('POST', '/api/laps', {
+      title: 'Play layout',
+      items: [
+        {
+          key: crypto.randomUUID(),
+          parentKey: null,
+          content: 'First',
+          durationSec: 30,
+          bgColor: null,
+          textColor: null,
+        },
+        {
+          key: crypto.randomUUID(),
+          parentKey: null,
+          content: 'Second',
+          durationSec: 30,
+          bgColor: null,
+          textColor: null,
+        },
+      ],
+    })
+    await signInAs(page, player)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/app/laps/${lap.id}/play`)
+    const done = page.getByRole('button', { name: 'Done', exact: true })
+    await expect(done).toBeVisible({ timeout: 10_000 })
+
+    // FIX-M0006-03: ✕ / ✓ sit below Previous · Pause · Next.
+    const box = async (name: string) =>
+      (await page.getByRole('button', { name, exact: true }).boundingBox())!
+    const pause = await box('Pause')
+    for (const name of ['Done', 'Not done'])
+      expect((await box(name)).y).toBeGreaterThan(pause.y + pause.height)
+    for (const name of ['Previous item', 'Next item'])
+      expect(
+        Math.abs((await box(name)).y + (await box(name)).height / 2 - (pause.y + pause.height / 2)),
+      ).toBeLessThan(2)
+
+    // FIX-M0006-01 / -02: smaller timer, slightly thicker bar.
+    expect(
+      parseFloat(await page.getByRole('timer').evaluate((el) => getComputedStyle(el).fontSize)),
+    ).toBeLessThanOrEqual(88)
+    expect(await page.locator('.track').evaluate((el) => el.getBoundingClientRect().height)).toBe(9)
+    // FIX-M0006-05: bold title with its mark.
+    expect(await page.locator('.lap-name').evaluate((el) => getComputedStyle(el).fontWeight)).toBe(
+      '700',
+    )
+    await expect(page.locator('.lap-mark')).toBeVisible()
+
+    // FIX-M0006-06: finish screen is centered.
+    await done.click()
+    await page.getByRole('button', { name: 'Not done', exact: true }).click()
+    const title = page.getByRole('heading', { name: 'Lap complete!' })
+    await expect(title).toBeVisible()
+    await expect(page.getByText('Saved to the play history.')).toBeVisible()
+    const centered = await title.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return Math.abs(r.left + r.width / 2 - window.innerWidth / 2)
+    })
+    expect(centered).toBeLessThan(2)
+    await expect(page.getByText(/You went through all 2 items/)).toBeVisible()
+
+    // A second, ended-early play for the history.
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page).toHaveURL(new RegExp(`/app/laps/${lap.id}$`))
+    await page.goto(`/app/laps/${lap.id}/play`)
+    await expect(done).toBeVisible({ timeout: 10_000 })
+    await page.getByRole('button', { name: 'End' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'End play' }).click()
+    await expect(page.getByRole('heading', { name: 'Play ended early' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
+
+    // FIX-P0001-02: the result summary lines up on every row.
+    await page.getByRole('button', { name: 'History' }).click()
+    const counts = page.getByRole('dialog').locator('.counts')
+    await expect(counts).toHaveCount(2)
+    const lefts = await counts.evaluateAll((els) =>
+      els.map((e) => Math.round(e.getBoundingClientRect().left)),
+    )
+    expect(new Set(lefts).size).toBe(1)
+    const statuses = await page.getByRole('dialog').locator('.status').allInnerTexts()
+    expect(new Set(statuses)).toEqual(new Set(['Finished', 'Ended early']))
+
+    // FIX-P0001-01: opening and closing both animate the height.
+    const row = page.getByRole('dialog').locator('.summary').first()
+    const body = page.getByRole('dialog').locator('.body').first()
+    const height = () => body.evaluate((el) => el.getBoundingClientRect().height)
+    await row.click()
+    await page.waitForTimeout(80)
+    const opening = await height()
+    await page.waitForTimeout(500)
+    const opened = await height()
+    expect(opening).toBeGreaterThan(0)
+    expect(opening).toBeLessThan(opened)
+    await row.click()
+    await page.waitForTimeout(80)
+    const closing = await height()
+    expect(closing).toBeGreaterThan(0)
+    expect(closing).toBeLessThan(opened)
+    await page.waitForTimeout(500)
+    expect(await height()).toBe(0)
   })
 })

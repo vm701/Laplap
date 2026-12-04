@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The running item (M0006-03): number, content and timer from top to bottom in the item's colors, the
- * progress `3 / 7`, a bar of the time used, and the controls ✕ · Prev · Play/Pause · Next · ✓
- * (M0006-07/08/09). The bar is moved straight on the DOM every frame (`setProgress`), so the component only
+ * progress `3 / 7`, a bar of the time used, and the controls Prev · Play/Pause · Next with ✕ Not done ·
+ * ✓ Done on a row below (M0006-07/08/09, FIX-M0006-03). The bar is moved straight on the DOM every frame (`setProgress`), so the component only
  * re-renders when the shown second changes.
  */
 import { computed, ref } from 'vue'
@@ -69,57 +69,62 @@ defineExpose({ setProgress })
       </div>
     </div>
 
+    <!-- FIX-M0006-03: moving through the lap on the first row, the result (✕ / ✓) on its own row below. -->
     <div class="controls">
-      <button
-        type="button"
-        class="ctl mark failed"
-        title="Not done (✕)"
-        aria-label="Not done"
-        @mousedown.prevent
-        @click="emit('mark', 'FAILED')"
-      >
-        <AppIcon name="close" :size="26" />
-      </button>
-      <button
-        type="button"
-        class="ctl"
-        title="Previous item (←)"
-        aria-label="Previous item"
-        @mousedown.prevent
-        @click="emit('prev')"
-      >
-        <AppIcon name="prev" :size="20" />
-      </button>
-      <button
-        type="button"
-        class="ctl toggle"
-        :title="view.paused ? 'Resume (Space)' : 'Pause (Space)'"
-        :aria-label="view.paused ? 'Resume' : 'Pause'"
-        @mousedown.prevent
-        @click="emit('toggle')"
-      >
-        <AppIcon :name="view.paused ? 'play' : 'pause'" :size="26" />
-      </button>
-      <button
-        type="button"
-        class="ctl"
-        title="Next item (→)"
-        aria-label="Next item"
-        @mousedown.prevent
-        @click="emit('next')"
-      >
-        <AppIcon name="next" :size="20" />
-      </button>
-      <button
-        type="button"
-        class="ctl mark done"
-        title="Done (✓)"
-        aria-label="Done"
-        @mousedown.prevent
-        @click="emit('mark', 'DONE')"
-      >
-        <AppIcon name="check" :size="26" />
-      </button>
+      <div class="nav-row">
+        <button
+          type="button"
+          class="ctl step"
+          title="Previous item (←)"
+          aria-label="Previous item"
+          @mousedown.prevent
+          @click="emit('prev')"
+        >
+          <AppIcon name="itemPrev" :size="24" />
+        </button>
+        <button
+          type="button"
+          class="ctl toggle"
+          :title="view.paused ? 'Resume (Space)' : 'Pause (Space)'"
+          :aria-label="view.paused ? 'Resume' : 'Pause'"
+          @mousedown.prevent
+          @click="emit('toggle')"
+        >
+          <AppIcon :name="view.paused ? 'play' : 'pause'" :size="26" />
+        </button>
+        <button
+          type="button"
+          class="ctl step"
+          title="Next item (→)"
+          aria-label="Next item"
+          @mousedown.prevent
+          @click="emit('next')"
+        >
+          <AppIcon name="itemNext" :size="24" />
+        </button>
+      </div>
+      <div class="mark-row">
+        <button
+          type="button"
+          class="mark failed"
+          title="Not done (✕)"
+          aria-label="Not done"
+          @mousedown.prevent
+          @click="emit('mark', 'FAILED')"
+        >
+          <AppIcon name="close" :size="22" /> <span>Not done</span>
+        </button>
+        <button
+          type="button"
+          class="mark done"
+          title="Done (✓)"
+          aria-label="Done"
+          @mousedown.prevent
+          @click="emit('mark', 'DONE')"
+        >
+          <AppIcon name="check" :size="22" /> <span>Done</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -204,7 +209,8 @@ defineExpose({ setProgress })
 }
 .timer {
   font-family: var(--font-mono);
-  font-size: clamp(3.5rem, 13vw, 8rem);
+  /* FIX-M0006-01: smaller than before (was up to 8rem). */
+  font-size: clamp(2.75rem, 9vw, 5.5rem);
   font-weight: var(--font-weight-bold);
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -234,7 +240,8 @@ defineExpose({ setProgress })
 }
 .track {
   width: min(560px, 100%);
-  height: 6px;
+  /* FIX-M0006-02: a little thicker (was 6px). */
+  height: 9px;
   margin-top: var(--space-2);
   overflow: hidden;
   border-radius: var(--radius-full);
@@ -252,6 +259,12 @@ defineExpose({ setProgress })
   background: var(--color-warning);
 }
 .controls {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-5);
+}
+.nav-row,
+.mark-row {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -260,8 +273,8 @@ defineExpose({ setProgress })
 .ctl {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface) 70%, transparent);
@@ -272,13 +285,16 @@ defineExpose({ setProgress })
     background-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard);
 }
-.ctl:hover {
+.ctl:hover,
+.mark:hover {
   box-shadow: var(--shadow-md);
 }
-.ctl:active {
-  transform: scale(0.92);
+.ctl:active,
+.mark:active {
+  transform: scale(0.94);
 }
-.ctl:focus-visible {
+.ctl:focus-visible,
+.mark:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus);
 }
@@ -294,10 +310,22 @@ defineExpose({ setProgress })
   background: var(--color-primary-hover);
 }
 .mark {
-  width: 64px;
-  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 148px;
+  height: 52px;
+  padding: 0 var(--space-5);
   border: none;
+  border-radius: var(--radius-full);
   color: var(--color-text-inverse);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-emphasized),
+    box-shadow var(--duration-fast) var(--ease-standard);
 }
 .mark.done {
   background: var(--color-success);
@@ -307,19 +335,25 @@ defineExpose({ setProgress })
 }
 @media (max-width: 480px) {
   .controls {
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
   .ctl {
-    width: 44px;
-    height: 44px;
-  }
-  .mark {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
   }
   .toggle {
     width: 60px;
     height: 60px;
+  }
+  .mark {
+    min-width: 0;
+    flex: 1;
+    height: 48px;
+  }
+  .mark-row {
+    width: 100%;
+    max-width: 360px;
+    gap: var(--space-3);
   }
 }
 </style>

@@ -80,6 +80,14 @@ const totals = computed(() => ({
   planned: rows.value.reduce((sum, r) => sum + r.plannedSec, 0),
 }))
 const endedEarly = computed(() => view.value?.status === 'ENDED_EARLY')
+/** FIX-M0006-06: one line that says what was achieved. */
+const finishLine = computed(() => {
+  const n = rows.value.length
+  const items = `${n} ${n === 1 ? 'item' : 'items'}`
+  if (endedEarly.value) return `${summary.value.done} of ${items} done before you stopped.`
+  if (n > 0 && summary.value.done === n) return `All ${items} done in ${formatDuration(totals.value.actual)}. Nicely played!`
+  return `You went through all ${items} in ${formatDuration(totals.value.actual)}.`
+})
 
 // --- loading ---
 
@@ -412,7 +420,11 @@ onBeforeUnmount(() => {
 <template>
   <main class="play" :class="`stage-${stage}`">
     <header class="top">
-      <p class="lap-title" :title="title">{{ title }}</p>
+      <!-- FIX-M0006-05: the lap's name, bold, with a small "now playing" mark. -->
+      <p class="lap-title" :title="title">
+        <span class="lap-mark" aria-hidden="true"><AppIcon name="play" :size="12" /></span>
+        <span class="lap-name">{{ title }}</span>
+      </p>
       <p v-if="view && stage === 'playing'" class="progress" aria-live="polite">
         {{ view.index + 1 }} / {{ view.total }}
       </p>
@@ -460,9 +472,21 @@ onBeforeUnmount(() => {
 
     <section v-else-if="stage === 'finish'" class="finish">
       <div class="finish-inner">
-        <div class="finish-head">
+        <!-- FIX-M0006-06: centered, with a badge that draws itself and a short burst (no sound, M0006-13). -->
+        <div class="finish-head" :class="{ early: endedEarly }">
+          <div class="badge" aria-hidden="true">
+            <template v-if="!endedEarly">
+              <span v-for="n in 12" :key="n" class="spark" :style="{ '--i': n }" />
+            </template>
+            <svg viewBox="0 0 64 64" class="badge-svg">
+              <circle cx="32" cy="32" r="28" class="badge-ring" />
+              <path v-if="endedEarly" d="M24 44V20M24 22h16l-4 6 4 6H24" class="badge-mark" />
+              <path v-else d="M20 33l8 8 16-17" class="badge-mark" />
+            </svg>
+          </div>
           <p class="eyebrow">{{ endedEarly ? 'Ended early' : 'Finished' }}</p>
           <h1 class="finish-title">{{ endedEarly ? 'Play ended early' : 'Lap complete!' }}</h1>
+          <p class="finish-line">{{ finishLine }}</p>
           <p class="stats">
             <span class="stat done">✓ {{ summary.done }}</span>
             <span class="stat failed">✕ {{ summary.failed }}</span>
@@ -517,9 +541,28 @@ onBeforeUnmount(() => {
   background: var(--color-surface);
 }
 .lap-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.lap-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+.lap-name {
   min-width: 0;
   overflow: hidden;
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -611,7 +654,105 @@ onBeforeUnmount(() => {
 }
 .finish-head {
   display: grid;
+  justify-items: center;
   gap: var(--space-2);
+  padding: var(--space-4) 0 var(--space-2);
+  text-align: center;
+}
+.finish-head .stats,
+.finish-head .save-state {
+  justify-content: center;
+}
+.badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: var(--space-2);
+}
+.badge-svg {
+  width: 96px;
+  height: 96px;
+  animation: badge-pop 520ms var(--ease-emphasized) both;
+}
+.badge-ring {
+  fill: var(--color-success-soft);
+  stroke: var(--color-success);
+  stroke-width: 3;
+}
+.badge-mark {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: badge-draw 420ms 260ms var(--ease-standard) forwards;
+}
+.early .badge-ring {
+  fill: var(--color-warning-soft);
+  stroke: var(--color-warning);
+}
+.early .badge-mark {
+  stroke: var(--color-warning);
+  stroke-width: 4;
+}
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  opacity: 0;
+  transform: rotate(calc(var(--i) * 30deg)) translateY(0);
+  animation: spark 760ms 180ms var(--ease-standard) forwards;
+}
+.spark:nth-child(3n) {
+  background: var(--color-success);
+}
+.spark:nth-child(3n + 1) {
+  background: var(--color-warning);
+}
+@keyframes badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes badge-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes spark {
+  0% {
+    opacity: 1;
+    transform: rotate(calc(var(--i) * 30deg)) translateY(-30px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 30deg)) translateY(-78px) scale(0.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-svg,
+  .spark {
+    animation: none;
+  }
+  .badge-mark {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+.finish-line {
+  max-width: 44ch;
+  font-size: var(--font-size-md);
+  color: var(--color-text-muted);
 }
 .eyebrow {
   font-size: var(--font-size-xs);
@@ -621,8 +762,10 @@ onBeforeUnmount(() => {
   color: var(--color-primary);
 }
 .finish-title {
-  font-size: var(--font-size-2xl);
+  font-size: var(--font-size-3xl);
   font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: var(--line-height-tight);
 }
 .stats {
   display: flex;
@@ -633,7 +776,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 10px;
+  padding: 4px 12px;
   border-radius: var(--radius-full);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
