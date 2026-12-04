@@ -44,6 +44,14 @@ public class SecurityCodes {
 		return Optional.of(format(raw));
 	}
 
+	private static final java.util.regex.Pattern WELL_FORMED = java.util.regex.Pattern.compile(
+			"[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	/** FIX-M0004-01: exactly {@code XXX-XXXX-XXXXX-XXXXX} from the code alphabet (letters in either case). */
+	public static boolean isWellFormed(String input) {
+		return input != null && WELL_FORMED.matcher(input).matches();
+	}
+
 	private static String format(CharSequence raw) {
 		StringBuilder out = new StringBuilder(LENGTH + GROUPS.length - 1);
 		int pos = 0;

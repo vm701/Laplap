@@ -65,11 +65,11 @@
 - [x] FIX-M0003-09
 
 ### 5. 입력 형식·포커스 (공통 입력) — `fix/inputs`
-- [ ] FIX-COM-01
-- [ ] FIX-M0005-17
-- [ ] FIX-M0005-20
-- [ ] FIX-M0005-21
-- [ ] FIX-M0004-01
+- [x] FIX-COM-01
+- [x] FIX-M0005-17
+- [x] FIX-M0005-20
+- [x] FIX-M0005-21
+- [x] FIX-M0004-01
 
 ### 6. 항목 편집 — `fix/editor-items`
 - [ ] FIX-M0005-08

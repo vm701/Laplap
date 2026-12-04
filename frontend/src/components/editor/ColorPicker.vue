@@ -234,7 +234,8 @@ onBeforeUnmount(() => {
 }
 .hex:focus {
   outline: none;
-  border-color: var(--color-primary);
+  border-color: var(--color-focus-border);
+  box-shadow: var(--shadow-focus-field);
 }
 .reset {
   height: 32px;

@@ -625,6 +625,7 @@ onBeforeUnmount(() => {
         <input
           :value="editor.title"
           class="title-input"
+          :maxlength="TITLE_MAX"
           placeholder="Make your own laps"
           aria-label="Lap title"
           spellcheck="false"

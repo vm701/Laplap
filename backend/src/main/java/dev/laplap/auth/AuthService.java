@@ -2,6 +2,7 @@ package dev.laplap.auth;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -32,6 +33,7 @@ import dev.laplap.auth.AuthDtos.SignUpRequest;
 import dev.laplap.auth.AuthDtos.UserView;
 import dev.laplap.common.error.ApiException;
 import dev.laplap.common.error.ErrorCode;
+import dev.laplap.common.error.ErrorResponse;
 import dev.laplap.common.ratelimit.RateLimiter;
 import dev.laplap.common.security.AuthUser;
 import dev.laplap.user.NewUser;
@@ -196,6 +198,11 @@ public class AuthService {
 	public void resetPassword(PasswordResetRequest body, HttpServletRequest request) {
 		rateLimiter.hit("reset:" + request.getRemoteAddr(), RESET_LIMIT, RESET_WINDOW, TRY_AGAIN_LATER);
 		requireValidPassword(body.newPassword());
+		// FIX-M0004-01: the format is public, so a malformed code is a plain validation error (not a failed try).
+		if (!SecurityCodes.isWellFormed(body.securityCode())) {
+			throw ApiException.validation(List.of(new ErrorResponse.FieldError("securityCode",
+					"Use the format XXX-XXXX-XXXXX-XXXXX.")));
+		}
 
 		String username = body.username() == null ? "" : body.username().trim().toLowerCase(Locale.ROOT);
 		boolean plausibleUsername = CredentialRules.isValidUsername(username);

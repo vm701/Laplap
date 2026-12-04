@@ -255,6 +255,11 @@ test('C0002-05 DEL-05 download copies into a private lap, counts once per user, 
     version: current.version,
     items: [...current.items, item('Added later', 10)],
   })
+  // FIX-M0005-09: saving alone does not change what others see; the update reaches them on re-publish.
+  expect((await b.call<Detail>('GET', `/api/laps/${orig.id}/detail`)).download?.state).toBe(
+    'DOWNLOADED',
+  )
+  await a.call('POST', `/api/laps/${orig.id}/republish`)
   expect((await b.call<Detail>('GET', `/api/laps/${orig.id}/detail`)).download?.state).toBe(
     'DOWNLOAD_AGAIN',
   )
@@ -666,6 +671,10 @@ test('T0004-02 T0004-03 RT-01 notification types, no self notifications, de-dupl
     version: cur.version,
     items: cur.items,
   })
+  // FIX-M0005-09: followers hear about an update when it is re-published, not on every save.
+  expect(await count(b, 'FOLLOWEE_UPDATED', (n) => n.lap?.id === lap.id), 'saving alone').toBe(0)
+  await a.call('POST', `/api/laps/${lap.id}/republish`)
+  await a.call('POST', `/api/laps/${lap.id}/republish`)
   expect(
     await count(b, 'FOLLOWEE_UPDATED', (n) => n.lap?.id === lap.id),
     'updated once per hour',

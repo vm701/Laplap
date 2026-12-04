@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /**
- * Time limit input (M0005-13): `HH:MM:SS`, 00:00:00–99:59:59. Shorter forms such as `1:30` are accepted
- * and shown as `00:01:30` when the field loses focus. Invalid text keeps an inline error and blocks Save.
+ * Time limit input (M0005-13): `HH:MM:SS`, 00:00:00–99:59:59.
+ * FIX-M0005-20 / -21: only digits go in; the colons and the HH:MM:SS shape come by themselves, filling from the
+ * right (1, 3, 0 → 00:01:30), also after everything was deleted. Minutes or seconds over 59 keep an inline
+ * error and block Save.
  */
 import { ref, watch } from 'vue'
-import { formatDuration, parseDurationInput } from '@/utils/time'
+import { applyTimeEdit, formatTimeDigits, secondsToTimeDigits, timeTextToSeconds } from '@/lib/inputMask'
+import { formatDuration } from '@/utils/time'
 
 const props = defineProps<{ modelValue: number; label?: string }>()
 const emit = defineEmits<{
@@ -32,17 +35,22 @@ function setInvalid(value: boolean) {
   emit('valid', !value)
 }
 
+// maxlength is one over the 8 shown characters: the field is full most of the time, and the browser must let
+// the next keystroke through so the mask can shift the digits (FIX-COM-01, FIX-M0005-21).
 function onInput(event: Event) {
-  text.value = (event.target as HTMLInputElement).value
-  const seconds = parseDurationInput(text.value)
+  const el = event.target as HTMLInputElement
+  text.value = applyTimeEdit(text.value, el.value)
+  // Show the masked text right away and keep typing at the end.
+  el.value = text.value
+  el.setSelectionRange(text.value.length, text.value.length)
+  const seconds = timeTextToSeconds(text.value)
   setInvalid(seconds === null)
   if (seconds !== null && seconds !== props.modelValue) emit('update:modelValue', seconds)
 }
 
 function onBlur() {
   focused.value = false
-  const seconds = parseDurationInput(text.value)
-  if (seconds !== null) text.value = formatDuration(seconds)
+  if (text.value === '') text.value = formatTimeDigits(secondsToTimeDigits(props.modelValue)) || '00:00:00'
 }
 </script>
 
@@ -54,7 +62,7 @@ function onBlur() {
       inputmode="numeric"
       autocomplete="off"
       spellcheck="false"
-      maxlength="8"
+      maxlength="9"
       placeholder="00:00:00"
       :aria-label="label ?? 'Time limit (HH:MM:SS)'"
       :aria-invalid="invalid"
@@ -91,8 +99,8 @@ function onBlur() {
 }
 .time-field:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-focus);
+  border-color: var(--color-focus-border);
+  box-shadow: var(--shadow-focus-field);
 }
 .invalid .time-field {
   border-color: var(--color-danger);

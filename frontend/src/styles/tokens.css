@@ -104,6 +104,9 @@
   --shadow-md: 0 6px 16px -4px rgb(20 21 28 / 0.12), 0 2px 4px rgb(20 21 28 / 0.05);
   --shadow-lg: 0 18px 40px -12px rgb(20 21 28 / 0.25), 0 4px 10px rgb(20 21 28 / 0.06);
   --shadow-focus: 0 0 0 3px var(--color-focus-ring);
+  /* FIX-M0005-17: text fields show focus with a light brand border and a soft glow, never a dark outline. */
+  --color-focus-border: var(--color-brand-300);
+  --shadow-focus-field: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 14%, transparent);
 
   /* ---- Motion ---- */
   --duration-fast: 120ms;

@@ -81,7 +81,7 @@ onMounted(() => void list.reset())
     <form class="filters" role="search" @submit.prevent="search">
       <label class="search">
         <AppIcon name="search" :size="16" />
-        <input v-model="title" class="input" type="search" placeholder="Search by title" aria-label="Title" autofocus />
+        <input v-model="title" class="input" type="search" placeholder="Search by title" maxlength="100" aria-label="Title" autofocus />
       </label>
       <div class="row">
         <label class="date">

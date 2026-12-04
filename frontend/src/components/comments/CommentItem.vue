@@ -95,6 +95,7 @@ function onKeydown(event: KeyboardEvent) {
           v-model="draft"
           class="input"
           rows="3"
+          :maxlength="MAX"
           aria-label="Edit comment"
           :disabled="busy"
           @keydown="onKeydown"

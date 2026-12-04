@@ -50,6 +50,15 @@ a {
   box-shadow: var(--shadow-focus);
 }
 
+/* FIX-M0005-17: every text field, on every screen — no browser outline, no dark ring. */
+/* `:where` keeps these at the lowest weight, so a field's own focus style (e.g. the lap title) still wins. */
+:where(input, textarea, select):focus {
+  outline: none;
+}
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea):focus-visible {
+  box-shadow: var(--shadow-focus-field);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -178,8 +187,8 @@ a {
 }
 .input:focus {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-focus);
+  border-color: var(--color-focus-border);
+  box-shadow: var(--shadow-focus-field);
 }
 .input[aria-invalid='true'] {
   border-color: var(--color-danger);

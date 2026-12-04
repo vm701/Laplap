@@ -11,6 +11,9 @@ const dialogs = (page: Page) => page.locator('[role="dialog"][aria-modal="true"]
 const modalQuery = (page: Page) => new URL(page.url()).searchParams.get('m')
 
 /** State-changing checks use this run's own accounts, never the seed. */
+/** Fixed per run: set E2E_ACCOUNT_PREFIX to start with fresh accounts. */
+const PREFIX = process.env.E2E_ACCOUNT_PREFIX ?? 'imp'
+
 async function signInAs(page: Page, account: RunAccount) {
   clearRateLimits()
   await page.goto('/signin')
@@ -25,7 +28,11 @@ test.describe('FIX-T0002-01 / FIX-T0003-01 profile ↔ published lap', () => {
     await signInUi(page, 'sd_fan')
     await expect(page).toHaveURL(/\/app\//)
     await page.goto('/app/community?m=me.following')
-    await dialogs(page).last().getByRole('button', { name: /sd_star/ }).first().click()
+    await dialogs(page)
+      .last()
+      .getByRole('button', { name: /sd_star/ })
+      .first()
+      .click()
     await expect.poll(() => modalQuery(page)).toBe('me.following~user.sd_star')
 
     let lapQuery = ''
@@ -64,8 +71,10 @@ test.describe('FIX-T0002-01 / FIX-T0003-01 profile ↔ published lap', () => {
 })
 
 test.describe('FIX-M0005-09 / FIX-M0005-11 editor toolbar and re-publish', () => {
-  test('buttons stay put while typing; saving a published lap waits for "Update published"', async ({ page }) => {
-    const { editor } = await runAccounts('imp', ['editor'] as const)
+  test('buttons stay put while typing; saving a published lap waits for "Update published"', async ({
+    page,
+  }) => {
+    const { editor } = await runAccounts(PREFIX, ['editor'] as const)
     await signInAs(page, editor)
     await page.goto('/app/laps/new')
     const title = page.getByPlaceholder('Make your own laps')
@@ -91,7 +100,9 @@ test.describe('FIX-M0005-09 / FIX-M0005-11 editor toolbar and re-publish', () =>
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
     await page.getByRole('button', { name: /Private — click to publish/ }).click()
     await page.getByRole('button', { name: 'Publish', exact: true }).click()
-    await expect(page.getByRole('button', { name: /Published — click to make private/ })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Published — click to make private/ }),
+    ).toBeVisible()
     await expect(page.getByRole('button', { name: 'Update published' })).toHaveCount(0)
 
     await page.getByPlaceholder('What do you need to do?').first().fill('Second version')
@@ -109,8 +120,10 @@ test.describe('FIX-COM-02 sign-in expiry', () => {
   /** The server dropped the sign-in (what an expiry does): local sessions only. */
   const expireSessions = () => deleteRedisKeys(readDotEnv(), 'laplap:session*')
 
-  test('after expiry /app/** goes to sign-in and back; typed edits come back from the backup', async ({ page }) => {
-    const { expiry } = await runAccounts('imp', ['expiry'] as const)
+  test('after expiry /app/** goes to sign-in and back; typed edits come back from the backup', async ({
+    page,
+  }) => {
+    const { expiry } = await runAccounts(PREFIX, ['expiry'] as const)
     await signInAs(page, expiry)
     await page.goto('/app/laps/new')
     await page.getByPlaceholder('Make your own laps').fill('Expiry check')
@@ -134,11 +147,13 @@ test.describe('FIX-COM-02 sign-in expiry', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(new RegExp(`${lapPath}$`))
     await page.getByRole('button', { name: 'Restore' }).click()
-    await expect(page.getByPlaceholder('What do you need to do?').first()).toHaveValue('Typed before the expiry')
+    await expect(page.getByPlaceholder('What do you need to do?').first()).toHaveValue(
+      'Typed before the expiry',
+    )
   })
 
   test('a request after expiry also leads to sign-in', async ({ page }) => {
-    const { expiry } = await runAccounts('imp', ['expiry'] as const)
+    const { expiry } = await runAccounts(PREFIX, ['expiry'] as const)
     await signInAs(page, expiry)
     await page.goto('/app/community')
     expireSessions()
@@ -167,8 +182,10 @@ test.describe('FIX-M0001-04 / FIX-M0003-03 page height never changes', () => {
     await page.goto('/signup')
     await page.waitForTimeout(800)
     const height = () => page.evaluate(() => document.documentElement.scrollHeight)
-    const confirmTop = () => page.locator('#signup-confirm').evaluate((el) => el.getBoundingClientRect().top)
-    const codeTop = () => page.locator('.code-card').evaluate((el) => el.getBoundingClientRect().top)
+    const confirmTop = () =>
+      page.locator('#signup-confirm').evaluate((el) => el.getBoundingClientRect().top)
+    const codeTop = () =>
+      page.locator('.code-card').evaluate((el) => el.getBoundingClientRect().top)
     const before = { h: await height(), code: await codeTop() }
 
     await page.locator('#signup-password').fill('Passw0rd!')
@@ -210,14 +227,16 @@ test.describe('FIX-M0003-05 / -06 / FIX-M0003-01 / -02 / FIX-M0002-03 sign-up an
     await page.goto('/signin')
     await expect(page.locator('input[type="password"]')).toHaveCount(0)
     expect(
-      await page.locator('#signin-password').evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security')),
+      await page
+        .locator('#signin-password')
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security')),
     ).toBe('disc')
   })
 })
 
 test.describe('FIX-M0001 landing', () => {
   test('no About, no footer line, Sign out when signed in', async ({ page }) => {
-    const { landing } = await runAccounts('imp', ['landing'] as const)
+    const { landing } = await runAccounts(PREFIX, ['landing'] as const)
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'About' })).toHaveCount(0)
     await expect(page.locator('#about')).toHaveCount(0)
@@ -227,5 +246,53 @@ test.describe('FIX-M0001 landing', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible()
+  })
+})
+
+test.describe('FIX-COM-01 / FIX-M0005-17 / -20 / -21 / FIX-M0004-01 inputs', () => {
+  test('time field takes digits only and fills HH:MM:SS by itself; focus is not a dark outline', async ({
+    page,
+  }) => {
+    const { inputs } = await runAccounts(PREFIX, ['inputs'] as const)
+    await signInAs(page, inputs)
+    await page.goto('/app/laps/new')
+    await page.getByRole('button', { name: 'Add item' }).first().click()
+    const time = page.getByLabel('Item 1 time limit')
+    await time.click()
+    await time.press('ControlOrMeta+a')
+    await time.press('Backspace')
+    await expect(time).toHaveValue('')
+    await time.pressSequentially('1a:3-0')
+    await expect(time).toHaveValue('00:01:30')
+    await time.pressSequentially('000')
+    await expect(time).toHaveValue('13:00:00')
+    await time.pressSequentially('5')
+    await expect(time).toHaveValue('13:00:00') // a seventh digit is refused
+    await time.press('Backspace')
+    await expect(time).toHaveValue('01:30:00')
+
+    const focus = await time.evaluate((el) => {
+      const s = getComputedStyle(el)
+      return { outline: s.outlineStyle, border: s.borderTopColor }
+    })
+    expect(focus.outline).toBe('none')
+    expect(focus.border).not.toBe('rgb(0, 0, 0)')
+
+    const content = page.getByLabel(/^Item 1 content$/)
+    await content.click()
+    expect(await content.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none')
+    await expect(content).toHaveAttribute('maxlength', '500')
+    await expect(page.getByLabel('Lap title')).toHaveAttribute('maxlength', '100')
+  })
+
+  test('security code field only takes the code format', async ({ page }) => {
+    await page.goto('/reset-password')
+    const code = page.locator('#reset-code')
+    await code.pressSequentially('11111')
+    await expect(code).toHaveValue('')
+    await code.pressSequentially('abcdefghjkmnpqrstuvw')
+    await expect(code).toHaveValue('ABC-DEFG-HJKMN-PQRST')
+    await expect(page.locator('#reset-username')).toHaveAttribute('maxlength', '20')
+    await expect(page.locator('#reset-password')).toHaveAttribute('maxlength', '64')
   })
 })

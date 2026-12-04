@@ -5,13 +5,14 @@ import AuthLayout from '@/components/auth/AuthLayout.vue'
 import PasswordChecklist from '@/components/auth/PasswordChecklist.vue'
 import PasswordField from '@/components/auth/PasswordField.vue'
 import { useDialog } from '@/composables/useDialog'
+import { isCompleteSecurityCode, maskSecurityCode, SECURITY_CODE_MAX_LENGTH } from '@/lib/inputMask'
 import { useAuthStore } from '@/stores/auth'
 import { api, ApiError } from '@/utils/api'
 import {
   confirmError,
   isValidPassword,
-  normalizeSecurityCode,
   normalizeUsername,
+  USERNAME_MAX,
 } from '@/utils/validation'
 
 /** M0004 Reset password: username + security code + new password (no old password). */
@@ -36,10 +37,17 @@ onMounted(async () => {
 })
 
 const confirmMsg = computed(() => confirmError(password.value, confirm.value))
+/** FIX-M0004-01: only code characters go in; upper case and hyphens come by themselves. */
+function onCodeInput(event: Event) {
+  const el = event.target as HTMLInputElement
+  securityCode.value = maskSecurityCode(el.value)
+  el.value = securityCode.value
+}
+
 const canSubmit = computed(
   () =>
     username.value.trim() !== '' &&
-    securityCode.value.trim() !== '' &&
+    isCompleteSecurityCode(securityCode.value) &&
     isValidPassword(password.value) &&
     confirm.value === password.value &&
     !submitting.value,
@@ -86,6 +94,7 @@ async function submit() {
           id="reset-username"
           v-model="username"
           class="input"
+          :maxlength="USERNAME_MAX"
           autocomplete="username"
           autocapitalize="off"
           spellcheck="false"
@@ -102,8 +111,9 @@ async function submit() {
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
-          maxlength="40"
-          @input="securityCode = normalizeSecurityCode(($event.target as HTMLInputElement).value)"
+          :maxlength="SECURITY_CODE_MAX_LENGTH"
+          inputmode="text"
+          @input="onCodeInput"
         />
       </div>
 

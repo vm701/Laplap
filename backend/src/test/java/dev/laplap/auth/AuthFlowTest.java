@@ -258,12 +258,20 @@ class AuthFlowTest {
 	}
 
 	@Test
-	void resetAcceptsCodeWithoutHyphensInAnyCase() throws Exception {
+	void resetAcceptsTheCodeFormatInAnyCaseAndRejectsOtherShapes_FIX_M0004_01() throws Exception {
 		String username = newUsername();
 		String code = signUp(browser(), username, PASSWORD);
-		String typed = code.replace("-", " ").toLowerCase(Locale.ROOT);
+		for (String malformed : new String[] { "11111", code.replace("-", ""), code.replace("-", " "),
+				code + "A", code.substring(1) }) {
+			browser().postJson("/api/auth/password-reset",
+					json("username", username, "securityCode", malformed, "newPassword", "An0ther!pass"))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+					.andExpect(jsonPath("$.errors[0].field").value("securityCode"));
+		}
 		browser().postJson("/api/auth/password-reset",
-				json("username", username, "securityCode", typed, "newPassword", "An0ther!pass"))
+				json("username", username, "securityCode", code.toLowerCase(Locale.ROOT), "newPassword",
+						"An0ther!pass"))
 				.andExpect(status().isNoContent());
 	}
 
