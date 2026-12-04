@@ -40,7 +40,7 @@
 - [x] FIX-C0002-01
 
 ### 3. 세션 만료 (P0) — `fix/p0-session-expiry`
-- [ ] FIX-COM-02
+- [x] FIX-COM-02
 
 ### 4. 랜딩·계정 화면 (P0 높이 포함) — `fix/landing-auth`
 - [ ] FIX-M0001-04

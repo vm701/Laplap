@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
@@ -50,8 +51,8 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper,
-			CookieCsrfTokenRepository csrfTokenRepository, SecurityContextRepository securityContextRepository)
-			throws Exception {
+			CookieCsrfTokenRepository csrfTokenRepository, SecurityContextRepository securityContextRepository,
+			SessionProperties sessionProperties) throws Exception {
 		SecurityErrorWriter errors = new SecurityErrorWriter(jsonMapper);
 		http
 				.authorizeHttpRequests(auth -> auth
@@ -65,6 +66,8 @@ public class SecurityConfig {
 				// SEC-03: cookie-based token for the SPA (XSRF-TOKEN cookie → X-XSRF-TOKEN header).
 				.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
 				.addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
+				// FIX-COM-02: an expired sign-in is dropped before the security context is read from the session.
+				.addFilterBefore(new SessionExpiryFilter(sessionProperties), SecurityContextHolderFilter.class)
 				.securityContext(ctx -> ctx.securityContextRepository(securityContextRepository))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
 				.exceptionHandling(ex -> ex

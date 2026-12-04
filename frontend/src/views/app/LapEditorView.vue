@@ -128,8 +128,20 @@ async function offerRestore() {
 // --- local backup (M0005-22) ---
 
 const backupWriter = createDebouncedWriter(() => {
-  if (editor.dirty) writeBackup(userId.value, editor.lapId, editor.version, editor.snapshot())
+  if (editor.dirty && auth.user) writeBackup(userId.value, editor.lapId, editor.version, editor.snapshot())
 })
+
+// FIX-COM-02: the sign-in expired. Keep what was typed in the local backup right away (the editor offers to
+// restore it after signing in again) and let the trip to sign-in pass without asking to save.
+watch(
+  () => auth.endedTimes,
+  () => {
+    backupWriter.cancel()
+    if (editor.dirty && auth.user) writeBackup(auth.user.id, editor.lapId, editor.version, editor.snapshot())
+    editor.skipLeaveGuard = true
+  },
+  { flush: 'sync' },
+)
 
 watch(
   () => [editor.title, editor.items],
