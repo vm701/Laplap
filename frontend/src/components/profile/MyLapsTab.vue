@@ -4,6 +4,7 @@
  * published lap, its reactions. A private lap opens C0001 (read-only, Edit), a published one C0002 (T0001-03).
  */
 import { onMounted, ref, triggerRef } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import { lapsApi, type LapSort, type LapSummary } from '@/api/laps'
@@ -93,7 +94,7 @@ onMounted(() => void list.reset())
       <p>{{ list.error.value }}</p>
       <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
     </div>
-    <div v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</div>
+    <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value" />
     <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
   </div>
 </template>

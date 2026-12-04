@@ -64,7 +64,9 @@ public class CommunityService {
 		CommunitySort order = sort == null ? CommunitySort.LATEST : sort;
 		int limit = PageResponse.clampSize(size);
 		RankCursor cursor = RankCursor.decode(cursorText);
-		String who = publisher == null || publisher.isBlank() ? null : publisher.strip().replaceFirst("^@", "");
+		// FIX-M0007-04: part of a username is enough (LIKE, still bound with #{}; %, _ and ! are escaped).
+		String who = publisher == null ? null
+				: SqlLike.containsOrNull(publisher.strip().replaceFirst("^@", "").toLowerCase(java.util.Locale.ROOT));
 		CommunitySearch search = new CommunitySearch(SqlLike.containsOrNull(title), who, from, to, order,
 				cursor == null ? null : cursor.count(), cursor == null ? null : cursor.at(),
 				cursor == null ? null : cursor.id(), limit + 1);

@@ -177,4 +177,24 @@ class CommunityListTest {
 		new Browser(mvc).get("/api/community/laps").andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void publisherMatchesPartOfTheUsernameLiterally_FIX_M0007_04() throws Exception {
+		Browser alice = signedIn(mvc);
+		String name = username(alice);
+		long lap = published(alice, "Partial publisher");
+		Browser viewer = signedIn(mvc);
+
+		// Any part, any case, with or without @.
+		assertThat(ids(list(viewer, "publisher=" + name.substring(2, name.length() - 2)))).contains(lap);
+		assertThat(ids(list(viewer, "publisher=@" + name.substring(0, 6).toUpperCase()))).contains(lap);
+		assertThat(ids(list(viewer, "publisher=" + name))).containsExactly(lap);
+		// % and _ are matched literally, not as wildcards.
+		assertThat(ids(list(viewer, "publisher=" + name.substring(0, 3) + "%" + name.substring(4)))).doesNotContain(lap);
+		assertThat(ids(list(viewer, "publisher=" + name.substring(0, 3) + "!" + name.substring(4)))).doesNotContain(lap);
+		String underscored = name.substring(0, 3) + "_" + name.substring(4);
+		if (name.charAt(3) != '_') {
+			assertThat(ids(list(viewer, "publisher=" + underscored))).doesNotContain(lap);
+		}
+	}
+
 }

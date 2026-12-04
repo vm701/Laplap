@@ -3,6 +3,8 @@ import {
   applyTimeEdit,
   formatTimeDigits,
   isCompleteSecurityCode,
+  isValidDate,
+  maskDate,
   maskSecurityCode,
   secondsToTimeDigits,
   timeDigits,
@@ -83,5 +85,31 @@ describe('security code mask (FIX-M0004-01)', () => {
     expect(maskSecurityCode('abc defg hjkmn pqrst uvw')).toBe('ABC-DEFG-HJKMN-PQRST')
     expect(isCompleteSecurityCode('ABC-DEFG-HJKMN-PQRST')).toBe(true)
     expect(isCompleteSecurityCode('ABC-DEFG')).toBe(false)
+  })
+})
+
+describe('date mask (FIX-M0007-03)', () => {
+  it('shows YYYY-MM-DD with the hyphens added while typing', () => {
+    expect(maskDate('2')).toBe('2')
+    expect(maskDate('20261')).toBe('2026-1')
+    expect(maskDate('202612')).toBe('2026-12')
+    expect(maskDate('2026120')).toBe('2026-12-0')
+    expect(maskDate('20261204')).toBe('2026-12-04')
+  })
+
+  it('drops anything but digits, takes pasted dates in other shapes and stops at eight digits', () => {
+    expect(maskDate('abc')).toBe('')
+    expect(maskDate('2026/12/04')).toBe('2026-12-04')
+    expect(maskDate('2026. 12. 4.')).toBe('2026-12-4')
+    expect(maskDate('2026-12-041')).toBe('2026-12-04')
+  })
+
+  it('accepts real calendar dates only', () => {
+    expect(isValidDate('2026-12-04')).toBe(true)
+    expect(isValidDate('2028-02-29')).toBe(true)
+    expect(isValidDate('2026-02-29')).toBe(false)
+    expect(isValidDate('2026-13-01')).toBe(false)
+    expect(isValidDate('2026-12-4')).toBe(false)
+    expect(isValidDate('')).toBe(false)
   })
 })

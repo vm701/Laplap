@@ -3,7 +3,7 @@
  * My profile: header (T-01, T-02) and the tabs My laps (T0001), Following (T0002), Followers (T0003) and
  * Notifications (T0004). The tab is part of the URL (COM-06); switching does not add history entries.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import FollowList from '@/components/profile/FollowList.vue'
@@ -41,6 +41,21 @@ const tab = computed<ProfileTab>(() => {
   const value = modal.route.value?.value ?? props.initialTab
   return (PROFILE_TABS as readonly string[]).includes(value ?? '') ? (value as ProfileTab) : 'laps'
 })
+
+/** FIX-T0001-01: an underline that slides to the chosen tab. */
+const tabsEl = ref<HTMLElement | null>(null)
+const indicator = ref({ left: 0, width: 0, ready: false })
+function placeIndicator() {
+  const el = tabsEl.value?.querySelector<HTMLElement>(`[data-tab="${tab.value}"]`)
+  if (!el) return
+  indicator.value = { left: el.offsetLeft, width: el.offsetWidth, ready: true }
+}
+watch(tab, () => void nextTick(placeIndicator))
+onMounted(() => {
+  void nextTick(placeIndicator)
+  window.addEventListener('resize', placeIndicator)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', placeIndicator))
 
 function select(next: ProfileTab) {
   if (next === tab.value) return
@@ -112,7 +127,13 @@ onMounted(loadProfile)
       </div>
     </header>
 
-    <div class="tabs" role="tablist" aria-label="Profile" @keydown="onTabKey">
+    <div ref="tabsEl" class="tabs" role="tablist" aria-label="Profile" @keydown="onTabKey">
+      <span
+        class="indicator"
+        :class="{ ready: indicator.ready }"
+        :style="{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }"
+        aria-hidden="true"
+      />
       <button
         v-for="name in PROFILE_TABS"
         :key="name"
@@ -131,7 +152,8 @@ onMounted(loadProfile)
     </div>
 
     <div class="panel" role="tabpanel" :aria-label="LABELS[tab]">
-      <Transition :name="`slide-${direction}`" mode="out-in">
+      <!-- FIX-T0001-01: the old tab slides out while the new one slides in (no blank moment in between). -->
+      <Transition :name="`slide-${direction}`">
         <MyLapsTab v-if="tab === 'laps'" key="laps" />
         <FollowList v-else-if="tab === 'following'" key="following" kind="following" @changed="loadProfile" />
         <FollowList v-else-if="tab === 'followers'" key="followers" kind="followers" @changed="loadProfile" />
@@ -199,6 +221,7 @@ onMounted(loadProfile)
   color: var(--color-primary);
 }
 .tabs {
+  position: relative;
   display: flex;
   gap: var(--space-1);
   overflow-x: auto;
@@ -219,8 +242,22 @@ onMounted(loadProfile)
   cursor: pointer;
 }
 .tabs button[aria-selected='true'] {
-  border-bottom-color: var(--color-primary);
   color: var(--color-text);
+}
+.indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-primary);
+  opacity: 0;
+}
+.indicator.ready {
+  opacity: 1;
+  transition:
+    transform var(--duration-normal) var(--ease-emphasized),
+    width var(--duration-normal) var(--ease-emphasized);
 }
 .count {
   min-width: 18px;
@@ -233,25 +270,37 @@ onMounted(loadProfile)
   text-align: center;
 }
 .panel {
+  position: relative;
+  display: grid;
+  min-height: 320px;
   overflow: hidden;
+}
+/* Both tabs share one grid cell, so the leaving one stays in place while the new one comes in. */
+.panel > * {
+  grid-area: 1 / 1;
+  min-width: 0;
 }
 .slide-left-enter-active,
 .slide-left-leave-active,
 .slide-right-enter-active,
 .slide-right-leave-active {
   transition:
-    transform var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard);
+    transform var(--duration-normal) var(--ease-emphasized),
+    opacity var(--duration-normal) var(--ease-standard);
+}
+.slide-left-leave-active,
+.slide-right-leave-active {
+  pointer-events: none;
 }
 .slide-left-enter-from,
 .slide-right-leave-to {
   opacity: 0;
-  transform: translateX(16px);
+  transform: translateX(24px);
 }
 .slide-left-leave-to,
 .slide-right-enter-from {
   opacity: 0;
-  transform: translateX(-16px);
+  transform: translateX(-24px);
 }
 @media (prefers-reduced-motion: reduce) {
   .slide-left-enter-active,

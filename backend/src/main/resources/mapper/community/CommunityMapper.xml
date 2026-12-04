@@ -61,7 +61,7 @@
           AND IFNULL(l.published_title, l.title) LIKE CONCAT('%', #{titleLike}, '%') ESCAPE '!'
         </if>
         <if test="publisher != null">
-          AND u.username = #{publisher}
+          AND u.username LIKE CONCAT('%', #{publisher}, '%') ESCAPE '!'
         </if>
         <if test="from != null">
           AND l.published_at &gt;= #{from}

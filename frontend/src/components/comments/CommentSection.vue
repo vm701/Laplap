@@ -6,6 +6,7 @@
  * reloading; only my own comments can be edited or deleted.
  */
 import { computed, nextTick, onMounted, ref, triggerRef } from 'vue'
+import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import SkeletonRows from '@/components/ui/SkeletonRows.vue'
 import CommentItem from '@/components/comments/CommentItem.vue'
@@ -275,7 +276,7 @@ onMounted(() => void list.reset())
         <p>{{ list.error.value }}</p>
         <button type="button" class="btn btn-secondary" @click="list.retry()">Try again</button>
       </div>
-      <p v-else-if="list.loadedOnce.value && list.loading.value" class="more">Loading…</p>
+      <ListSpinner v-else-if="list.loadedOnce.value && list.loading.value" />
       <div :ref="(el) => (list.sentinel.value = el as HTMLElement | null)" class="sentinel" />
     </div>
   </section>
