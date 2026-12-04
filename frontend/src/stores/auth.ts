@@ -61,8 +61,25 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * FIX-COM-02: asks whether the sign-in is still valid without counting as activity (the server ends idle
+   * sign-ins). False when it has ended; a network error counts as still signed in.
+   */
+  async function checkSession(): Promise<boolean> {
+    try {
+      const me = await api.get<MeResponse>('/auth/me', { headers: { 'X-Session-Check': 'passive' } })
+      return me.user !== null
+    } catch {
+      return true
+    }
+  }
+
+  /** Counts sign-ins that ended by themselves (401 / expiry, not Sign out): screens can save drafts first. */
+  const endedTimes = ref(0)
+
   /** The server said the session is gone (401). */
   function markSignedOut(): void {
+    if (user.value) endedTimes.value++ // watchers still see the user here
     user.value = null
   }
 
@@ -71,5 +88,18 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = next
   }
 
-  return { user, ready, signedIn, ensureLoaded, reload, signIn, signUp, signOut, markSignedOut, setUser }
+  return {
+    user,
+    ready,
+    signedIn,
+    ensureLoaded,
+    reload,
+    signIn,
+    signUp,
+    signOut,
+    checkSession,
+    endedTimes,
+    markSignedOut,
+    setUser,
+  }
 })

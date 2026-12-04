@@ -62,4 +62,22 @@ describe('auth store', () => {
     await auth.signOut().catch(() => undefined)
     expect(auth.user).toBeNull()
   })
+
+  it('checks the session passively and tells an expiry from a sign-out (FIX-COM-02)', async () => {
+    const auth = useAuthStore()
+    apiMock.post.mockResolvedValueOnce({ user: alice })
+    await auth.signIn('alice', 'Passw0rd!')
+    apiMock.get.mockResolvedValueOnce({ user: null })
+    expect(await auth.checkSession()).toBe(false)
+    expect(apiMock.get).toHaveBeenLastCalledWith('/auth/me', { headers: { 'X-Session-Check': 'passive' } })
+    apiMock.get.mockRejectedValueOnce(new Error('offline'))
+    expect(await auth.checkSession()).toBe(true)
+
+    auth.markSignedOut()
+    expect(auth.endedTimes).toBe(1)
+    expect(auth.signedIn).toBe(false)
+    // Already signed out: nothing more ended.
+    auth.markSignedOut()
+    expect(auth.endedTimes).toBe(1)
+  })
 })

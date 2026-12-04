@@ -64,7 +64,10 @@ network failures become `status: 0, code: "NETWORK_ERROR"`.
 
 ## Session and CSRF (SEC-02, SEC-03)
 
-- The session is the `LAPLAP_SESSION` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS), stored in Redis, 7 days idle.
+- The session is the `LAPLAP_SESSION` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS), stored in Redis.
+- A sign-in ends 2 hours after the last request or 24 hours after signing in (FIX-COM-02); the next request is
+  signed out (`401` on `/api/**`, `user: null` on `/api/auth/me`). `GET /api/notifications/stream` and requests with
+  the header `X-Session-Check: passive` do not count as activity.
 - Every response may set the `XSRF-TOKEN` cookie (readable by script). Send its value as the
   `X-XSRF-TOKEN` header on every `POST`/`PUT`/`PATCH`/`DELETE`. The token changes on sign-in, sign-up and sign-out.
 - `/api/auth/**`, `/api/meta` and `GET /api/files/**` are public; every other `/api/**` answers `401 UNAUTHORIZED` without a session.

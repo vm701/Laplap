@@ -27,7 +27,9 @@ spring:
   # SEC-02: sessions live in Redis (Spring Session). "indexed" lets a password reset find and remove
   # every session of one user (M0004-02).
   session:
-    timeout: 7d
+    # FIX-COM-02: the store keeps a session at most this long; SessionExpiryFilter signs people out after
+    # app.session.idle-timeout without activity or app.session.max-lifetime after signing in.
+    timeout: 24h
     data:
       redis:
         namespace: laplap:session
@@ -66,6 +68,9 @@ management:
 
 app:
   domain: ${APP_DOMAIN:localhost}
+  session:
+    idle-timeout: 2h
+    max-lifetime: 24h
   # M0004-04: support contact shown on the password reset page.
   support-email: ${SUPPORT_EMAIL:leeinsungdev@gmail.com}
   storage:

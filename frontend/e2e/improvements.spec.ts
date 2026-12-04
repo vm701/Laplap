@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test'
 import { expect, signInUi, test } from './support/fixtures.ts'
 import { runAccounts, type RunAccount } from './support/accounts.ts'
-import { clearRateLimits } from './support/local.ts'
+import { clearRateLimits, deleteRedisKeys, readDotEnv } from './support/local.ts'
 
 test.use({ screenshot: 'off', trace: 'off' })
 
@@ -102,5 +102,48 @@ test.describe('FIX-M0005-09 / FIX-M0005-11 editor toolbar and re-publish', () =>
     await page.getByRole('button', { name: 'Update', exact: true }).click()
     await expect(page.getByText('The Community now shows your latest version.')).toBeVisible()
     await expect(update).toHaveCount(0)
+  })
+})
+
+test.describe('FIX-COM-02 sign-in expiry', () => {
+  /** The server dropped the sign-in (what an expiry does): local sessions only. */
+  const expireSessions = () => deleteRedisKeys(readDotEnv(), 'laplap:session*')
+
+  test('after expiry /app/** goes to sign-in and back; typed edits come back from the backup', async ({ page }) => {
+    const { expiry } = await runAccounts('imp', ['expiry'] as const)
+    await signInAs(page, expiry)
+    await page.goto('/app/laps/new')
+    await page.getByPlaceholder('Make your own laps').fill('Expiry check')
+    await page.getByRole('button', { name: 'Add item' }).first().click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page).toHaveURL(/\/app\/laps\/\d+$/)
+    const lapPath = new URL(page.url()).pathname
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+    await page.getByPlaceholder('What do you need to do?').first().fill('Typed before the expiry')
+    await expect(page.getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible()
+
+    expireSessions()
+    // The periodic check (also run when the tab becomes visible) notices it without any user request.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/signin')
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe(lapPath)
+
+    clearRateLimits()
+    await page.getByLabel('Username').fill(expiry.username)
+    await page.getByLabel('Password', { exact: true }).fill(expiry.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(new RegExp(`${lapPath}$`))
+    await page.getByRole('button', { name: 'Restore' }).click()
+    await expect(page.getByPlaceholder('What do you need to do?').first()).toHaveValue('Typed before the expiry')
+  })
+
+  test('a request after expiry also leads to sign-in', async ({ page }) => {
+    const { expiry } = await runAccounts('imp', ['expiry'] as const)
+    await signInAs(page, expiry)
+    await page.goto('/app/community')
+    expireSessions()
+    await page.reload()
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/signin')
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/app/community')
   })
 })
