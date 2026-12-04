@@ -1,25 +1,32 @@
 <script setup lang="ts">
 /** Shared frame of the account pages (M0002–M0004): brand panel + form card. */
+import AppLogo from '@/components/brand/AppLogo.vue'
+
 defineProps<{ title: string; subtitle?: string }>()
 </script>
 
 <template>
   <div class="auth">
     <aside class="brand" aria-hidden="true">
-      <RouterLink to="/" class="logo" tabindex="-1">Laplap</RouterLink>
+      <RouterLink to="/" class="logo" tabindex="-1"><AppLogo :size="26" /></RouterLink>
+      <!-- FIX-M0003-08: the slogan sits right under the logo on every account page, so it is never cut off. -->
       <div class="brand-copy">
         <p class="brand-title">Know your time.</p>
         <p class="brand-sub">Plan every item, run the clock, and see what you really finished.</p>
       </div>
+      <!-- FIX-M0002-02: the orbits now read as a clock — tick marks, a sweeping hand and a trail of time passed. -->
       <div class="rings">
+        <span class="ticks" />
+        <span class="sweep" />
         <span class="ring ring-1" />
         <span class="ring ring-2" />
         <span class="ring ring-3" />
+        <span class="hub" />
       </div>
     </aside>
 
     <main class="panel">
-      <RouterLink to="/" class="logo logo-mobile">Laplap</RouterLink>
+      <RouterLink to="/" class="logo logo-mobile"><AppLogo :size="26" /></RouterLink>
       <div class="card">
         <header class="card-head">
           <h1 class="title">{{ title }}</h1>
@@ -41,10 +48,15 @@ defineProps<{ title: string; subtitle?: string }>()
   min-height: 100vh;
 }
 .brand {
-  position: relative;
+  --logo-accent: var(--color-gray-0);
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: var(--space-12);
   padding: var(--space-10);
   overflow: hidden;
   color: var(--color-text-inverse);
@@ -53,6 +65,8 @@ defineProps<{ title: string; subtitle?: string }>()
     linear-gradient(160deg, var(--color-brand-700), var(--color-brand-500));
 }
 .logo {
+  display: inline-flex;
+  align-self: flex-start;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   color: inherit;
@@ -78,9 +92,43 @@ defineProps<{ title: string; subtitle?: string }>()
 .rings {
   position: absolute;
   right: -6rem;
-  top: 18%;
+  bottom: -4rem;
   width: 26rem;
   height: 26rem;
+}
+/* 60 ticks, every fifth one longer, like a watch face. */
+.ticks {
+  position: absolute;
+  inset: -1.25rem;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.45) 0 0.6deg, transparent 0.6deg 6deg);
+  mask: radial-gradient(circle, transparent 66%, #000 67%, #000 70%, transparent 71%);
+}
+.ticks::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 255 255 / 0.7) 0 1.2deg, transparent 1.2deg 30deg);
+  mask: radial-gradient(circle, transparent 63%, #000 64%, #000 70%, transparent 71%);
+}
+/* The time that has passed: a soft trail behind a hand that sweeps once a minute. */
+.sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgb(255 255 255 / 0.16) 300deg, rgb(255 255 255 / 0.5) 359deg, transparent 360deg);
+  animation: spin 60s linear infinite;
+}
+.hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.85);
 }
 .ring {
   position: absolute;
@@ -171,7 +219,8 @@ defineProps<{ title: string; subtitle?: string }>()
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ring {
+  .ring,
+  .sweep {
     animation: none;
   }
 }

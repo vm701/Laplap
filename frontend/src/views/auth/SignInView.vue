@@ -59,7 +59,7 @@ async function submit() {
         />
       </div>
 
-      <PasswordField id="signin-password" v-model="password" label="Password">
+      <PasswordField id="signin-password" v-model="password" label="Password" no-manager>
         <RouterLink to="/reset-password" class="forgot">Forgot password?</RouterLink>
       </PasswordField>
 

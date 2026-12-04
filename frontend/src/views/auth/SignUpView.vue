@@ -154,11 +154,8 @@ async function submit() {
 </script>
 
 <template>
-  <AuthLayout
-    title="Create your account"
-    subtitle="No email needed — just a username and password."
-  >
-    <form class="form" novalidate @submit.prevent="submit">
+  <AuthLayout title="Create your account">
+    <form class="form" novalidate autocomplete="off" @submit.prevent="submit">
       <Transition name="fade">
         <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
       </Transition>
@@ -170,7 +167,8 @@ async function submit() {
             id="signup-username"
             v-model="username"
             class="input"
-            autocomplete="username"
+            name="laplap-new-username"
+            autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
             maxlength="20"
@@ -185,7 +183,7 @@ async function submit() {
             :disabled="!isValidUsername(username) || availability === 'checking'"
             @click="checkUsername"
           >
-            {{ availability === 'checking' ? 'Checking…' : 'Check' }}
+            {{ availability === 'checking' ? 'Checking…' : 'Check availability' }}
           </button>
         </div>
         <p id="signup-username-status" aria-live="polite">
@@ -207,6 +205,7 @@ async function submit() {
         v-model="password"
         label="Password"
         autocomplete="new-password"
+        no-manager
         describedby="signup-password-rules"
       >
         <PasswordChecklist id="signup-password-rules" :password="password" />
@@ -217,10 +216,12 @@ async function submit() {
         v-model="confirm"
         label="Confirm password"
         autocomplete="new-password"
+        no-manager
         :invalid="confirmMsg !== null"
         describedby="signup-confirm-error"
       >
-        <p v-if="confirmMsg" id="signup-confirm-error" class="field-error">{{ confirmMsg }}</p>
+        <!-- FIX-M0003-03: the line is always there, so the message appearing never changes the page height. -->
+        <p id="signup-confirm-error" class="field-error reserved" aria-live="polite">{{ confirmMsg ?? '' }}</p>
       </PasswordField>
 
       <section class="code-card" aria-labelledby="code-title">
@@ -286,9 +287,22 @@ async function submit() {
   display: flex;
   gap: var(--space-2);
 }
+/* FIX-M0003-05 / FIX-M0003-06: one width for every label ("Checking…" included) and a brand tint. */
 .check {
   flex: none;
+  width: 10.5rem;
   height: 44px;
+  justify-content: center;
+  background: var(--color-primary-soft);
+  border-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}
+.check:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface));
+}
+.reserved {
+  min-height: 1.5em;
 }
 .code-card {
   display: grid;

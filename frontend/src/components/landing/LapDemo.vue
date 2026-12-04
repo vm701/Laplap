@@ -3,8 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatDuration } from '@/utils/time'
 
 /**
- * M0001-05: a small, looping "lap being played" demo for the hero. Purely decorative: the clock runs
- * fast (one demo second every 50 ms) and the results are scripted.
+ * M0001-05: a small, looping "lap being played" demo for the hero. Purely decorative: the results are
+ * scripted and the clock runs a little faster than real time (one demo second every 300 ms) — lively, but
+ * slow enough that a minute still reads as a minute (FIX-M0001-04).
  */
 interface DemoItem {
   label: string
@@ -18,13 +19,16 @@ interface DemoItem {
 }
 
 const items: DemoItem[] = [
-  { label: '1', content: 'Introduce yourself', planned: 60, depth: 1, done: true, uses: 0.8 },
-  { label: '2', content: 'Why this role?', planned: 90, depth: 1, done: true, uses: 0.65 },
-  { label: '2-1', content: 'A project you led', planned: 45, depth: 2, done: false, uses: 1 },
-  { label: '3', content: 'Questions for us', planned: 30, depth: 1, done: true, uses: 0.7 },
+  { label: '1', content: 'Introduce yourself', planned: 30, depth: 1, done: true, uses: 0.8 },
+  { label: '2', content: 'Why this role?', planned: 45, depth: 1, done: true, uses: 0.6 },
+  { label: '2-1', content: 'A project you led', planned: 20, depth: 2, done: false, uses: 1 },
+  { label: '3', content: 'Questions for us', planned: 20, depth: 1, done: true, uses: 0.7 },
 ]
 
-const TICK_MS = 50
+const TICK_MS = 300
+/** A short breath between items, and a longer one on "Lap done" before it starts over. */
+const ITEM_PAUSE_TICKS = Math.round(900 / TICK_MS)
+const END_PAUSE_TICKS = Math.round(3000 / TICK_MS)
 const current = ref(0)
 const remaining = ref(items[0]!.planned)
 const results = ref<(boolean | null)[]>(items.map(() => null))
@@ -58,12 +62,12 @@ function tick() {
     results.value[current.value] = item.done
     if (current.value === items.length - 1) {
       finished.value = true
-      pause = 50
+      pause = END_PAUSE_TICKS
       return
     }
     current.value++
     remaining.value = items[current.value]!.planned
-    pause = 8
+    pause = ITEM_PAUSE_TICKS
   }
 }
 
@@ -114,11 +118,14 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <span class="label">{{ item.label }}</span>
         <span class="content">{{ item.content }}</span>
         <span class="planned">{{ formatDuration(item.planned).slice(3) }}</span>
-        <Transition name="pop">
-          <span v-if="results[i] !== null" class="result" :class="results[i] ? 'ok' : 'no'">
-            {{ results[i] ? '✓' : '✕' }}
-          </span>
-        </Transition>
+        <!-- FIX-M0001-04: the slot is always there, so a result appearing never changes the row's height. -->
+        <span class="result-slot">
+          <Transition name="pop">
+            <span v-if="results[i] !== null" class="result" :class="results[i] ? 'ok' : 'no'">
+              {{ results[i] ? '✓' : '✕' }}
+            </span>
+          </Transition>
+        </span>
       </li>
     </ol>
   </div>
@@ -185,7 +192,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
   stroke: var(--color-primary);
   stroke-linecap: round;
   stroke-dasharray: 326.7;
-  transition: stroke-dashoffset 50ms linear;
+  transition: stroke-dashoffset 300ms linear;
 }
 .clock-text {
   display: grid;
@@ -212,6 +219,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 li {
   display: grid;
   grid-template-columns: 2.25rem 1fr auto 1.5rem;
+  min-height: 40px;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -244,6 +252,12 @@ li.current {
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+}
+.result-slot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
 }
 .result {
   display: grid;

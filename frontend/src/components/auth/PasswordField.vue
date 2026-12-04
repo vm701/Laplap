@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 /** Password input with a show/hide toggle (M0002-01). */
 const props = withDefaults(
@@ -9,11 +9,22 @@ const props = withDefaults(
     autocomplete?: 'current-password' | 'new-password'
     invalid?: boolean
     describedby?: string
+    /**
+     * FIX-M0002-03 / FIX-M0003-02 / FIX-M0003-04: keep the browser's password manager out of this field — no
+     * saved sign-ins offered, no "Save password?" / "Update password?" prompts. Browsers attach those to
+     * `type="password"`, so the field is a text input whose characters are masked by CSS instead. Where the
+     * masking is not supported it stays a normal password field.
+     */
+    noManager?: boolean
   }>(),
-  { autocomplete: 'current-password', invalid: false, describedby: undefined },
+  { autocomplete: 'current-password', invalid: false, describedby: undefined, noManager: false },
 )
 const model = defineModel<string>({ required: true })
 const visible = ref(false)
+
+const canMask = typeof CSS !== 'undefined' && CSS.supports?.('-webkit-text-security', 'disc')
+const masked = computed(() => props.noManager && canMask)
+const type = computed(() => (visible.value || masked.value ? 'text' : 'password'))
 </script>
 
 <template>
@@ -24,8 +35,12 @@ const visible = ref(false)
         :id="props.id"
         v-model="model"
         class="input"
-        :type="visible ? 'text' : 'password'"
-        :autocomplete="props.autocomplete"
+        :class="{ masked: masked && !visible }"
+        :type="type"
+        :name="masked ? `${props.id}-secret` : undefined"
+        :autocomplete="masked ? 'off' : props.autocomplete"
+        :data-1p-ignore="masked ? '' : undefined"
+        :data-lpignore="masked ? 'true' : undefined"
         :aria-invalid="props.invalid ? 'true' : undefined"
         :aria-describedby="props.describedby"
         autocapitalize="off"
@@ -60,6 +75,9 @@ const visible = ref(false)
 }
 .wrap .input {
   padding-right: 48px;
+}
+.input.masked {
+  -webkit-text-security: disc;
 }
 .toggle {
   position: absolute;
