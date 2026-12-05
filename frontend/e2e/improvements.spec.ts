@@ -464,7 +464,7 @@ test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
   test('the longest username (12 characters, FIX2-04) is never cut off, even on narrow screens', async ({ page }) => {
     // The widest characters a username can have.
     const accounts = await runAccounts(PREFIX, ['wmwmwmwmwmwmwmwmwmwmwm'] as const)
-    const account = Object.values(accounts)[0]!
+    const account = accounts.wmwmwmwmwmwmwmwmwmwmwm
     expect(account.username).toHaveLength(12)
     await signInAs(page, account)
     for (const [width, mobile] of [
