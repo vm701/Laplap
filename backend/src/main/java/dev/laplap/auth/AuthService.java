@@ -253,10 +253,11 @@ public class AuthService {
 		}
 	}
 
+	/** FIX2-04: a username being chosen (sign-up, availability) follows the rules for new names. */
 	private static void requireValidUsername(String username) {
-		if (!CredentialRules.isValidUsername(username)) {
+		if (!CredentialRules.isValidNewUsername(username)) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED,
-					"Username must be 4–20 characters: lowercase letters, numbers or underscores.");
+					"Username must be 4–12 characters: lowercase letters, numbers or underscores.");
 		}
 	}
 

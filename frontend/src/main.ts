@@ -2,11 +2,15 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import { router } from './router'
+import { installAccountReset } from './stores/accountReset'
 import { useAuthStore } from './stores/auth'
 import { onUnauthorized } from './utils/api'
 import './styles/base.css'
 
 const app = createApp(App).use(createPinia()).use(router)
+
+// FIX2-02: whenever the signed-in user changes, nothing of the previous account stays.
+installAccountReset()
 
 // The session ended (it expired, FIX-COM-02, or a sign-out / password reset on another device): back to
 // sign-in, and back to the same page afterwards.

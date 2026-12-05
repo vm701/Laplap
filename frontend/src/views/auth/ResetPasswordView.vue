@@ -12,7 +12,7 @@ import {
   confirmError,
   isValidPassword,
   normalizeUsername,
-  USERNAME_MAX,
+  USERNAME_LEGACY_MAX,
 } from '@/utils/validation'
 
 /** M0004 Reset password: username + security code + new password (no old password). */
@@ -94,7 +94,7 @@ async function submit() {
           id="reset-username"
           v-model="username"
           class="input"
-          :maxlength="USERNAME_MAX"
+          :maxlength="USERNAME_LEGACY_MAX"
           autocomplete="username"
           autocapitalize="off"
           spellcheck="false"
@@ -130,6 +130,7 @@ async function submit() {
       <PasswordField
         id="reset-confirm"
         v-model="confirm"
+        no-paste
         label="Confirm new password"
         autocomplete="new-password"
         :invalid="confirmMsg !== null"

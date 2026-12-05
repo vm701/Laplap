@@ -9,15 +9,15 @@ import {
   usernameError,
 } from '../validation'
 
-describe('username rules (5.5, M0003-02)', () => {
-  it.each(['abcd', 'user_01', 'a'.repeat(20)])('accepts %s', (name) => {
+describe('username rules (5.5, M0003-02, FIX2-04: at most 12)', () => {
+  it.each(['abcd', 'user_01', 'a'.repeat(12)])('accepts %s', (name) => {
     expect(isValidUsername(name)).toBe(true)
     expect(usernameError(name)).toBeNull()
   })
 
   it.each([
     ['abc', 'Use at least 4 characters.'],
-    ['a'.repeat(21), 'Use at most 20 characters.'],
+    ['a'.repeat(13), 'Use at most 12 characters.'],
     ['user-1', 'Use only lowercase letters, numbers and underscores.'],
     ['유저이름임', 'Use only lowercase letters, numbers and underscores.'],
   ])('rejects %s', (name, message) => {

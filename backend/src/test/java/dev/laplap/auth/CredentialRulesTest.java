@@ -21,6 +21,18 @@ class CredentialRulesTest {
 	}
 
 	@ParameterizedTest
+	@ValueSource(strings = { "abcd", "user_01", "a_b_c_d_e_f_" })
+	void validNewUsernames_FIX2_04(String username) {
+		assertThat(CredentialRules.isValidNewUsername(username)).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "abc", "a_b_c_d_e_f_g", "a_b_c_d_e_f_g_h_i_j_", "User", "" })
+	void invalidNewUsernames_FIX2_04(String username) {
+		assertThat(CredentialRules.isValidNewUsername(username)).isFalse();
+	}
+
+	@ParameterizedTest
 	@ValueSource(strings = { "Passw0rd!", "aB3$aB3$", "Aa1~xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" })
 	void validPasswords(String password) {
 		assertThat(CredentialRules.isValidPassword(password)).isTrue();

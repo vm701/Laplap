@@ -528,7 +528,8 @@ test('T-01 T-03 T0001-01 T0001-02 T0001-03 C0001-02 C0001-03 profile header, tab
   })
   const pub = await publishedLap(a, `T0001 published ${Date.now().toString(36)}`)
   await signInAs(page, 'a')
-  await page.locator('aside .profile-btn').click()
+  await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+  await page.getByRole('menuitem', { name: 'My profile' }).click()
   const d = topDialog(page)
   await expect(
     d.getByRole('heading', { name: accounts.a.username, exact: true, level: 2 }),
@@ -623,7 +624,8 @@ test('T-01 T-03 T0001-01 T0001-02 T0001-03 C0001-02 C0001-03 profile header, tab
   await expect(dialogs(page)).toHaveCount(0)
 
   // Published lap from My laps → C0002.
-  await page.locator('aside .profile-btn').click()
+  await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+  await page.getByRole('menuitem', { name: 'My profile' }).click()
   await topDialog(page)
     .locator('.panel li')
     .filter({ hasText: pub.title })
@@ -649,7 +651,8 @@ test('T0001-01 T0002-01 T0003-01 long lists load more on scroll (seed accounts, 
   }
   await signInSeed(page, 'sd_maker')
   const laps = check('/api/laps?', 'T0001-01', 'my-laps-scrolled')
-  await page.locator('aside .profile-btn').click()
+  await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+  await page.getByRole('menuitem', { name: 'My profile' }).click()
   await laps
   const following = check('/api/me/following', 'T0002-01', 'following-scrolled')
   await topDialog(page).getByRole('tab', { name: 'Following' }).click()
@@ -658,10 +661,12 @@ test('T0001-01 T0002-01 T0003-01 long lists load more on scroll (seed accounts, 
     topDialog(page).locator('.panel li').first().getByRole('button', { name: 'Unfollow' }),
   ).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.locator('aside').getByRole('button', { name: 'Sign out' }).click() // FIX-M0005-04
+  await page.locator('aside .profile-btn').click() // FIX2-05: Sign out is in the profile menu
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.waitForURL((u) => !u.pathname.startsWith('/app'))
   await signInSeed(page, 'sd_star')
-  await page.locator('aside .profile-btn').click()
+  await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+  await page.getByRole('menuitem', { name: 'My profile' }).click()
   const followers = check('/api/me/followers', 'T0003-01', 'followers-scrolled')
   await topDialog(page).getByRole('tab', { name: 'Followers' }).click()
   await followers
@@ -712,7 +717,8 @@ test('C0003-01 C0003-02 C0003-03 T0002-02 T0002-03 T0003-02 T0003-03 follow from
   await page.keyboard.press('Escape')
 
   // T0002: C is listed with Unfollow; row → C0003; Unfollow at once.
-  await page.locator('aside .profile-btn').click()
+  await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+  await page.getByRole('menuitem', { name: 'My profile' }).click()
   const me = topDialog(page)
   await me.getByRole('tab', { name: 'Following' }).click()
   const crow = me.locator('.panel li').filter({ hasText: accounts.c.username })
@@ -815,7 +821,8 @@ test('T-02 profile image: crop editor (drag, zoom), 512×512 upload, old file re
   })
   await page.reload()
   const upload = async () => {
-    await page.locator('aside .profile-btn').click()
+    await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+    await page.getByRole('menuitem', { name: 'My profile' }).click()
     await topDialog(page).getByRole('button', { name: 'Change profile image' }).click()
     const cropper = topDialog(page)
     await expect(cropper.getByRole('heading', { name: 'Profile image' })).toBeVisible()
@@ -956,10 +963,12 @@ test('DEL-03 a lap deleted while the list is open: message, modal closes, list r
     title: `${tag} private`,
     items: [item('x')],
   })
-  await page.locator('aside').getByRole('button', { name: 'Sign out' }).click() // FIX-M0005-04
+  await page.locator('aside .profile-btn').click() // FIX2-05: Sign out is in the profile menu
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await page.waitForURL((u) => !u.pathname.startsWith('/app'))
   await signInAs(page, 'a')
-  await page.locator('aside .profile-btn').click()
+  await page.locator('aside .profile-btn').click() // FIX2-05: a menu opens first
+  await page.getByRole('menuitem', { name: 'My profile' }).click()
   const row = topDialog(page).locator('.panel li').filter({ hasText: priv.title })
   await expect(row).toBeVisible()
   await a.call('DELETE', `/api/laps/${priv.id}`)

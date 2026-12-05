@@ -461,11 +461,11 @@ test.describe('FIX-M0005-08 / -12 / -13 / -14 / -15 / -18 / -19 / -22 item editi
 })
 
 test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
-  test('a 20-character username is never cut off, even on narrow screens', async ({ page }) => {
+  test('the longest username (12 characters, FIX2-04) is never cut off, even on narrow screens', async ({ page }) => {
     // The widest characters a username can have.
     const accounts = await runAccounts(PREFIX, ['wmwmwmwmwmwmwmwmwmwmwm'] as const)
     const account = Object.values(accounts)[0]!
-    expect(account.username).toHaveLength(20)
+    expect(account.username).toHaveLength(12)
     await signInAs(page, account)
     for (const [width, mobile] of [
       [1440, false],
@@ -498,7 +498,7 @@ test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
     }
   })
 
-  test('logo stays put, the sidebar can be resized within limits, Sign out is visible', async ({
+  test('logo stays put, the sidebar can be resized within limits, Sign out is in the profile menu', async ({
     page,
   }) => {
     const { side } = await runAccounts(PREFIX, ['side'] as const)
@@ -539,8 +539,11 @@ test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
     await handle.dblclick()
     await expect.poll(widthOf).toBe(272)
 
-    // FIX-M0005-04
-    await page.getByRole('button', { name: 'Sign out' }).click()
+    // FIX2-05 (replaces FIX-M0005-04): no Sign out row at the bottom; it is in the menu of the avatar and name.
+    await expect(aside.locator('.sign-out')).toHaveCount(0)
+    await aside.locator('.profile-btn').click()
+    await expect(page.getByRole('menuitem')).toHaveText(['My profile', 'Sign out'])
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/signin/)
   })
 })

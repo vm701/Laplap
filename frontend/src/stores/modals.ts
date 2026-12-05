@@ -104,6 +104,13 @@ export const useModalStore = defineStore('modals', () => {
     for (const entry of entries.value) close(entry.id)
   }
 
+  /** FIX2-02: the account changed — every modal goes at once, without its leave animation. */
+  function clear() {
+    const all = entries.value
+    entries.value = []
+    for (const entry of all) if (entry.open) entry.resolve(undefined)
+  }
+
   /** True while `closeAllAndGo` navigates: the URL sync (COM-06) leaves the location to that navigation. */
   const leaving = ref(false)
 
@@ -134,5 +141,5 @@ export const useModalStore = defineStore('modals', () => {
     if (index !== -1) entries.value.splice(index, 1)
   }
 
-  return { entries, leaving, open, openRouted, close, closeTop, closeAll, closeAllAndGo, setRoute, setTitle, remove }
+  return { entries, leaving, open, openRouted, close, closeTop, closeAll, clear, closeAllAndGo, setRoute, setTitle, remove }
 })

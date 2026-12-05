@@ -31,7 +31,7 @@ public final class LapTestSupport {
 	public static Browser signedIn(MockMvc mvc) throws Exception {
 		Browser b = new Browser(mvc);
 		b.get("/api/auth/security-code").andExpect(status().isOk());
-		String username = "u_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
+		String username = "u_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
 		b.postJson("/api/auth/signup", JSON.writeValueAsString(Map.of("username", username, "password", "Passw0rd!")))
 				.andExpect(status().isOk());
 		return b;

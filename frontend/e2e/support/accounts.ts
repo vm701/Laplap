@@ -33,7 +33,8 @@ export async function runAccounts<R extends string>(
     clearRateLimits()
     const c = new ApiClient()
     await c.call('GET', '/api/auth/security-code')
-    const username = `${prefix}${role}`.toLowerCase().slice(0, 20)
+    // FIX2-04: a new username has at most 12 characters.
+    const username = `${prefix}${role}`.toLowerCase().slice(0, 12)
     const password = newPassword()
     const res = await c.call<{ user: { id: number } }>('POST', '/api/auth/signup', {
       username,
