@@ -82,7 +82,13 @@ onBeforeUnmount(() => {
               <button v-if="part.kind === 'user'" type="button" class="link" @click="openProfile(part.username)">
                 @{{ part.username }}
               </button>
-              <button v-else-if="part.kind === 'lap'" type="button" class="link" @click="onLap(n)">
+              <button
+                v-else-if="part.kind === 'lap'"
+                type="button"
+                class="link lap-link"
+                :title="part.text"
+                @click="onLap(n)"
+              >
                 {{ part.text }}
               </button>
               <template v-else>{{ part.text }}</template>
@@ -130,6 +136,15 @@ onBeforeUnmount(() => {
 .message {
   margin: 0;
   overflow-wrap: anywhere;
+}
+/* FIX2-22 (same rule as FIX2-14): a long lap title is cut with "…" on one line, leaving room for the final "." */
+.lap-link {
+  display: inline-block;
+  max-width: calc(100% - 1ch);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 .comment {
   margin: 0;

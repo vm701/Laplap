@@ -187,6 +187,14 @@ onBeforeUnmount(unregister)
 
 .modal-title {
   flex: 1;
+  /* FIX2-14: a long title (e.g. a lap's) wraps inside the header — at most two lines, then "…" — and never
+     pushes the close button out. */
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);

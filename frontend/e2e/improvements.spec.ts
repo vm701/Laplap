@@ -753,14 +753,25 @@ test.describe('FIX-M0007-01…04 / FIX-P0002-01…03 / FIX-T0001-01 / -02 / FIX-
     const dialog = page.locator('[role="dialog"][aria-modal="true"]').last()
     const row = dialog.locator('.row.row-btn').first()
     await expect(row).toBeVisible()
-    // FIX-T0001-02
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(54) // was about 40
+    // FIX-T0001-02, FIX2-16: roomier than the original 40 px, a little less than FIX-T0001-02's 56 px.
+    const rowHeight = (await row.boundingBox())!.height
+    expect(rowHeight).toBeGreaterThanOrEqual(48)
+    expect(rowHeight).toBeLessThan(54)
 
-    // FIX-T0001-01: the underline moves to the new tab, and for a moment both tabs are on screen.
+    // FIX-T0001-01: the underline moves to the new tab. FIX2-15: the old tab's text is never visible after the
+    // click, however fast the tabs change.
     const indicator = dialog.locator('.indicator')
     const x0 = (await indicator.boundingBox())!.x
+    const visiblePanels = () =>
+      dialog
+        .locator('.panel > *')
+        .evaluateAll((els) => els.filter((el) => getComputedStyle(el).visibility !== 'hidden').length)
+    for (const name of ['Followers', 'Notifications', 'My laps']) {
+      await dialog.getByRole('tab', { name }).click()
+      expect(await visiblePanels()).toBe(1)
+    }
     await dialog.getByRole('tab', { name: 'Following' }).click()
-    await expect.poll(async () => dialog.locator('.panel > *').count()).toBe(2)
+    expect(await visiblePanels()).toBe(1)
     await expect.poll(async () => (await indicator.boundingBox())!.x).toBeGreaterThan(x0 + 20)
     const tab = (await dialog.getByRole('tab', { name: 'Following' }).boundingBox())!
     await expect
@@ -775,7 +786,8 @@ test.describe('FIX-M0007-01…04 / FIX-P0002-01…03 / FIX-T0001-01 / -02 / FIX-
       .locator('.row.row-btn')
       .first()
     await expect(published).toBeVisible()
-    expect((await published.boundingBox())!.height).toBeGreaterThanOrEqual(54)
+    expect((await published.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    expect((await published.boundingBox())!.height).toBeLessThan(54)
   })
 })
 

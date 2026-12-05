@@ -244,6 +244,8 @@ onMounted(() => void list.reset())
 }
 .results {
   display: grid;
+  /* FIX2-14: a long title must not widen the track (and the rows) past the modal; the title ellipsizes. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 .group-title {
