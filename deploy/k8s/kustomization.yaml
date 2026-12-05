@@ -1,0 +1,17 @@
+# Laplap app manifests (INF-04, INF-10, INF-11). Applied by the deploy workflow as the `deploy` account.
+# Placeholders filled in by the workflow when rendering (never commit real values):
+#   __IMAGE_TAG__  commit hash of the build to deploy (INF-06)
+#   __APP_DOMAIN__ service address, from the APP_DOMAIN Actions secret (INF-04)
+# Namespace-level settings (quota, network policy, RBAC) and Secrets live in deploy/bootstrap/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: laplap
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: laplap
+    includeSelectors: false
+resources:
+  - redis.yaml
+  - api.yaml
+  - web.yaml
+  - ingress.yaml

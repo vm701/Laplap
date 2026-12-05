@@ -1,0 +1,137 @@
+# deploy (INF-06): manual only (Actions → deploy → Run workflow, or `gh workflow run deploy`).
+# Deploys the images of one commit to the laplap namespace through the `deploy` account on the VM.
+# - tag empty: the newest successful `build` of main. An older commit hash rolls back to that version.
+# - If the new pods are not healthy within the time limit, the previous version is restored and the
+#   run fails. The run succeeds only after the site answers over HTTPS.
+# Secrets: VM_HOST, VM_USER, VM_SSH_KEY (deploy-only key), VM_KNOWN_HOSTS (pinned host key), APP_DOMAIN.
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Commit hash to deploy (empty = latest successful build of main)
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+env:
+  NAMESPACE: laplap
+  ROLLOUT_TIMEOUT: 300s
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve the image tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$INPUT_TAG" ]; then
+            sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build --branch main --status success \
+                  --limit 1 --json headSha -q '.[0].headSha')
+            [ -n "$sha" ] || { echo "::error::no successful build of main yet"; exit 1; }
+          else
+            [[ "$INPUT_TAG" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::tag must be a commit hash"; exit 1; }
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$INPUT_TAG" -q .sha)
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying commit $sha" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check that both images exist
+        env:
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: |
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin >/dev/null
+          for name in laplap-api laplap-web; do
+            docker buildx imagetools inspect "ghcr.io/${{ github.repository_owner }}/$name:$SHA" >/dev/null \
+              || { echo "::error::image $name:$SHA not found (did the build for this commit succeed?)"; exit 1; }
+          done
+
+      - name: Render the manifests
+        env:
+          SHA: ${{ steps.tag.outputs.sha }}
+          APP_DOMAIN: ${{ secrets.APP_DOMAIN }}
+        run: |
+          [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || { echo "::error::APP_DOMAIN secret is missing or invalid"; exit 1; }
+          kubectl kustomize deploy/k8s \
+            | sed -e "s/__IMAGE_TAG__/$SHA/g" -e "s/__APP_DOMAIN__/$APP_DOMAIN/g" > "$RUNNER_TEMP/laplap.yaml"
+          if grep -q '__[A-Z_]*__' "$RUNNER_TEMP/laplap.yaml"; then echo "::error::unfilled placeholder"; exit 1; fi
+          issuer=$(grep -o 'cert-manager.io/cluster-issuer: [a-z-]*' "$RUNNER_TEMP/laplap.yaml" | awk '{print $2}')
+          echo "ISSUER=$issuer" >> "$GITHUB_ENV"
+          echo "Certificate issuer: $issuer" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'EOF'
+          Host vm
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 30
+          EOF
+          echo "  HostName ${{ secrets.VM_HOST }}" >> ~/.ssh/config
+          echo "  User ${{ secrets.VM_USER }}" >> ~/.ssh/config
+
+      - name: Apply
+        run: ssh vm "kubectl -n $NAMESPACE apply -f -" < "$RUNNER_TEMP/laplap.yaml"
+
+      - name: Wait for the rollout (roll back on failure)
+        run: |
+          if ssh vm "kubectl -n $NAMESPACE rollout status statefulset/laplap-redis --timeout=$ROLLOUT_TIMEOUT \
+                  && kubectl -n $NAMESPACE rollout status deploy/laplap-api --timeout=$ROLLOUT_TIMEOUT \
+                  && kubectl -n $NAMESPACE rollout status deploy/laplap-web --timeout=$ROLLOUT_TIMEOUT"; then
+            exit 0
+          fi
+          echo "::error::the new version did not become healthy in time; rolling back"
+          ssh vm "kubectl -n $NAMESPACE get pods -o wide; \
+                  kubectl -n $NAMESPACE get events --sort-by=.lastTimestamp | tail -n 20; \
+                  kubectl -n $NAMESPACE logs deploy/laplap-api --tail=60 2>/dev/null | grep -E 'ERROR|WARN|Caused by|APPLICATION FAILED' | tail -n 30" || true
+          ssh vm "kubectl -n $NAMESPACE rollout undo deploy/laplap-api; kubectl -n $NAMESPACE rollout undo deploy/laplap-web" || true
+          ssh vm "kubectl -n $NAMESPACE rollout status deploy/laplap-api --timeout=$ROLLOUT_TIMEOUT; \
+                  kubectl -n $NAMESPACE rollout status deploy/laplap-web --timeout=$ROLLOUT_TIMEOUT" || true
+          echo "Rolled back: the new version did not become healthy." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Check the site over HTTPS
+        env:
+          APP_DOMAIN: ${{ secrets.APP_DOMAIN }}
+        run: |
+          # The staging issuer's certificates are not trusted by design; prod must verify normally.
+          insecure=""; [ "$ISSUER" = "letsencrypt-staging" ] && insecure="-k"
+          for i in $(seq 1 30); do
+            if curl -fsS $insecure -o /dev/null "https://$APP_DOMAIN/api/meta" \
+               && curl -fsS $insecure -o /dev/null "https://$APP_DOMAIN/"; then
+              echo "site answers over HTTPS (issuer: $ISSUER)"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::the site did not answer over HTTPS in 5 minutes"
+          ssh vm "kubectl -n $NAMESPACE get ingress,certificate,challenge 2>/dev/null" || true
+          exit 1
+
+      - name: Clean up the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
