@@ -14,6 +14,7 @@ import {
   isValidUsername,
   normalizeUsername,
   USERNAME_HINT,
+  USERNAME_MAX,
   usernameError,
 } from '@/utils/validation'
 
@@ -171,7 +172,7 @@ async function submit() {
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            maxlength="20"
+            :maxlength="USERNAME_MAX"
             :aria-invalid="nameError || availability === 'taken' ? 'true' : undefined"
             aria-describedby="signup-username-status"
             @keydown.enter.prevent="checkUsername"
@@ -214,6 +215,7 @@ async function submit() {
       <PasswordField
         id="signup-confirm"
         v-model="confirm"
+        no-paste
         label="Confirm password"
         autocomplete="new-password"
         no-manager

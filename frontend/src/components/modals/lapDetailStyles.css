@@ -62,6 +62,21 @@
 .link:hover {
   text-decoration: underline;
 }
+/* FIX2-19: the author pill underlines only the name, never the letter of a default avatar. */
+.author.link:hover {
+  text-decoration: none;
+}
+.author.link:hover .author-name {
+  text-decoration: underline;
+}
 .link.strong {
   font-weight: var(--font-weight-semibold);
+}
+/* FIX2-14: "Based on "<title>"" — a long title ellipsizes inside the modal instead of widening it. */
+.source .link.strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

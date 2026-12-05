@@ -55,6 +55,11 @@ export const useDialogStore = defineStore('dialog', () => {
     if (dialog) settle(id, dialog.dismissValue)
   }
 
+  /** FIX2-02: the account changed; questions asked for the old one are answered with their dismiss value. */
+  function dismissAll() {
+    for (const dialog of [...dialogs.value]) settle(dialog.id, dialog.dismissValue)
+  }
+
   function showToast(toast: Omit<Toast, 'id'>, durationMs: number): number {
     const id = nextId++
     toasts.value.push({ ...toast, id })
@@ -74,5 +79,5 @@ export const useDialogStore = defineStore('dialog', () => {
     if (index !== -1) toasts.value.splice(index, 1)
   }
 
-  return { dialogs, toasts, request, settle, dismiss, showToast, removeToast }
+  return { dialogs, toasts, request, settle, dismiss, dismissAll, showToast, removeToast }
 })

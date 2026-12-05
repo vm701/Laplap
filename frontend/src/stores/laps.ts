@@ -100,9 +100,13 @@ export const useLapsStore = defineStore('laps', () => {
     recent.value = recent.value.filter((l) => l.id !== id)
   }
 
+  /** FIX2-02: empties the list for the next account; a load still on its way for the old one is dropped. */
   function reset(): void {
+    requestId++
     recent.value = []
+    loading.value = false
     loaded.value = false
+    error.value = null
   }
 
   return { recent, groups, loading, loaded, error, refresh, upsert, patch, remove, forget, reset }

@@ -86,7 +86,7 @@ network failures become `status: 0, code: "NETWORK_ERROR"`.
 | `POST /api/auth/password-reset` | `{ username, securityCode, newPassword }` | `204`; every session of that user ends | 400 `VALIDATION_FAILED` / `INVALID_RESET`, 429 `RESET_LOCKED` / `TOO_MANY_REQUESTS` |
 | `GET /api/auth/me` | — | `200 { "user": User }` or `200 { "user": null }` | — |
 
-- Usernames: 4–20 of `a-z 0-9 _`, unique case-insensitively. Passwords: 8–64 visible ASCII characters with an
+- Usernames: 4–12 of `a-z 0-9 _` for sign-up and the availability check (FIX2-04); sign-in and reset still accept the older 4–20, unique case-insensitively. Passwords: 8–64 visible ASCII characters with an
   uppercase letter, a lowercase letter, a number and a symbol.
 - `securityCode` must have the shape `XXX-XXXX-XXXXX-XXXXX` (letters in either case); anything else is `400 VALIDATION_FAILED` on `securityCode` and does not count as a failed attempt (FIX-M0004-01).
 - Rate limits per client IP: sign-in 10/min, username check 30/min, sign-up 10/h, security code 30/min, reset 20/h.

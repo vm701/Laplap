@@ -152,7 +152,7 @@ onMounted(loadProfile)
     </div>
 
     <div class="panel" role="tabpanel" :aria-label="LABELS[tab]">
-      <!-- FIX-T0001-01: the old tab slides out while the new one slides in (no blank moment in between). -->
+      <!-- FIX-T0001-01 / FIX2-15: the new tab slides in; the old one disappears at once, so none of its text shows. -->
       <Transition :name="`slide-${direction}`">
         <MyLapsTab v-if="tab === 'laps'" key="laps" />
         <FollowList v-else-if="tab === 'following'" key="following" kind="following" @changed="loadProfile" />
@@ -281,15 +281,18 @@ onMounted(loadProfile)
   min-width: 0;
 }
 .slide-left-enter-active,
-.slide-left-leave-active,
-.slide-right-enter-active,
-.slide-right-leave-active {
+.slide-right-enter-active {
   transition:
     transform var(--duration-normal) var(--ease-emphasized),
     opacity var(--duration-normal) var(--ease-standard);
 }
+/* FIX2-15: the old tab is gone at once (no text of it left behind, however fast the tabs change); only the new
+   one slides in. */
 .slide-left-leave-active,
 .slide-right-leave-active {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
   pointer-events: none;
 }
 .slide-left-enter-from,

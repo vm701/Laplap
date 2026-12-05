@@ -66,6 +66,19 @@ describe('comment list (C0002-06)', () => {
     expect(next[0]).toBe(roots[0])
   })
 
+  it('keeps replies in writing order when mine was posted before the hidden ones were opened (FIX2-21)', () => {
+    const at = (minute: number) => `2026-12-03T15:${String(minute).padStart(2, '0')}:00.000Z`
+    const reply = (id: number, minute: number) => comment(id, { parentId: 1, createdAt: at(minute) })
+    let roots = [comment(1, { replyCount: 7, replies: [reply(11, 1), reply(12, 2), reply(13, 3)], repliesCursor: 'p2' })]
+    roots = appendReply(roots, reply(30, 50)) // posted now, 4 older replies still hidden
+    expect(roots[0]!.replies!.map((c) => c.id)).toEqual([11, 12, 13, 30])
+    expect(hiddenReplies(roots[0]!)).toBe(4)
+    // "View 4 more replies": the next page holds the older ones and (again) mine.
+    roots = addLoadedReplies(roots, 1, [reply(14, 4), reply(15, 5), reply(16, 6), reply(17, 7), reply(30, 50)], null)
+    expect(roots[0]!.replies!.map((c) => c.id)).toEqual([11, 12, 13, 14, 15, 16, 17, 30])
+    expect(hiddenReplies(roots[0]!)).toBe(0)
+  })
+
   it('knows how many replies are still hidden and adds loaded ones without duplicates', () => {
     const root = comment(1, {
       replyCount: 5,

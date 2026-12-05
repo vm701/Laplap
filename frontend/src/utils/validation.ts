@@ -3,15 +3,20 @@
  * (`backend/.../auth/CredentialRules.java`); keep both in sync.
  */
 export const USERNAME_MIN = 4
-export const USERNAME_MAX = 20
+/**
+ * FIX2-04: a new username has at most 12 characters, so it stays on one line next to the avatar in the sidebar.
+ * Accounts made before keep their longer names (up to 20): sign-in and password reset still take them.
+ */
+export const USERNAME_MAX = 12
+export const USERNAME_LEGACY_MAX = 20
 export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 64
 
-const USERNAME_PATTERN = /^[a-z0-9_]{4,20}$/
+const USERNAME_PATTERN = /^[a-z0-9_]{4,12}$/
 /** Visible ASCII without spaces (also keeps passwords inside BCrypt's 72-byte limit). */
 const PASSWORD_CHARS = /^[\x21-\x7E]*$/
 
-export const USERNAME_HINT = '4–20 characters: lowercase letters, numbers and underscores.'
+export const USERNAME_HINT = '4–12 characters: lowercase letters, numbers and underscores.'
 
 /** Usernames are lowercase; typing uppercase letters or spaces is forgiven while typing. */
 export function normalizeUsername(input: string): string {

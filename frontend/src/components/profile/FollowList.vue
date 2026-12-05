@@ -68,7 +68,7 @@ onMounted(() => void list.reset())
       <li v-for="row in list.items.value" :key="row.user.username" class="row">
         <button type="button" class="row-btn" @click="openProfile(row.user.username)">
           <UserAvatar :username="row.user.username" :image-url="row.user.profileImageUrl" :size="36" />
-          <span class="row-title">{{ row.user.username }}</span>
+          <span class="row-title username">{{ row.user.username }}</span>
         </button>
         <template v-if="kind === 'following'">
           <button
@@ -124,6 +124,11 @@ onMounted(() => void list.reset())
 
 <style scoped src="./profileStyles.css"></style>
 <style scoped>
+/* FIX2-14 with FIX-M0005-02: a username is never cut with "…"; a long one wraps inside the row. */
+.row-title.username {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .btn-sm {
   height: 32px;
   padding: 0 var(--space-3);

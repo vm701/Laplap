@@ -204,6 +204,39 @@ class AuthFlowTest {
 	}
 
 	@Test
+	void newUsernamesHaveAtMost12CharactersButOlderLongerOnesStillSignIn_FIX2_04() throws Exception {
+		// Sign-up and the availability check take 12 characters, not 13.
+		String twelve = newUsername();
+		assertThat(twelve).hasSize(12);
+		signUp(browser(), twelve, PASSWORD);
+		String thirteen = "a" + newUsername();
+		browser().get("/api/auth/username-availability?username=" + thirteen)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+		Browser b = browser();
+		securityCode(b);
+		b.postJson("/api/auth/signup", json("username", thirteen, "password", PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+				.andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("4–12")));
+
+		// An account made before the limit (20 characters) still signs in and can reset its password.
+		String legacy = newUsername() + "_legacy0";
+		assertThat(legacy).hasSize(20);
+		String code = "ABC-DEFG-HJKLM-NPQRS";
+		jdbc.update("INSERT INTO users (username, password_hash, security_code_hash) VALUES (?, ?, ?)", legacy,
+				passwordEncoder.encode(PASSWORD), passwordEncoder.encode(code));
+		browser().postJson("/api/auth/signin", json("username", legacy, "password", PASSWORD))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.user.username").value(legacy));
+		browser().postJson("/api/auth/password-reset",
+				json("username", legacy, "securityCode", code, "newPassword", "N3w-Passw0rd!"))
+				.andExpect(status().is2xxSuccessful());
+		browser().postJson("/api/auth/signin", json("username", legacy, "password", "N3w-Passw0rd!"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
 	void signInIgnoresUsernameCase() throws Exception {
 		String username = newUsername();
 		signUp(browser(), username, PASSWORD);

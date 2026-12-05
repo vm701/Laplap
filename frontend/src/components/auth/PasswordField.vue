@@ -17,8 +17,10 @@ const props = withDefaults(
      * masking is not supported it stays a normal password field.
      */
     noManager?: boolean
+    /** FIX2-01: a confirm field must be typed again — pasting (and dropping text) does nothing. */
+    noPaste?: boolean
   }>(),
-  { autocomplete: 'current-password', invalid: false, describedby: undefined, noManager: false },
+  { autocomplete: 'current-password', invalid: false, describedby: undefined, noManager: false, noPaste: false },
 )
 const model = defineModel<string>({ required: true })
 const visible = ref(false)
@@ -26,6 +28,10 @@ const visible = ref(false)
 const canMask = typeof CSS !== 'undefined' && CSS.supports?.('-webkit-text-security', 'disc')
 const masked = computed(() => props.noManager && canMask)
 const type = computed(() => (visible.value || masked.value ? 'text' : 'password'))
+
+function blockPaste(event: Event) {
+  if (props.noPaste) event.preventDefault()
+}
 </script>
 
 <template>
@@ -47,6 +53,8 @@ const type = computed(() => (visible.value || masked.value ? 'text' : 'password'
         :aria-describedby="props.describedby"
         autocapitalize="off"
         spellcheck="false"
+        @paste="blockPaste"
+        @drop="blockPaste"
       />
       <button
         type="button"

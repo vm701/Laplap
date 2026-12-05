@@ -441,6 +441,12 @@ test('M0006-08/10 Prev restarts the item and keeps its result; Next leaves it em
     .getByRole('button', { name: 'End play' })
     .click()
   expect((await post).status()).toBe(201)
+  // FIX2-09: the "ended early" result screen stays until Back is pressed.
+  await expect(page.getByRole('heading', { name: 'Play ended early' })).toBeVisible()
+  await page.clock.runFor(5000)
+  await expect(page.getByRole('heading', { name: 'Play ended early' })).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe(`/app/laps/${lap.id}/play`)
+  await page.getByRole('button', { name: 'Back' }).click()
   await until(page, async () => new URL(page.url()).pathname === `/app/laps/${lap.id}`, 60)
 
   const plays = await c.call<{ items: Play[] }>('GET', `/api/laps/${lap.id}/plays`)

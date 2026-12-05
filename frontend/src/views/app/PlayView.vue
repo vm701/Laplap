@@ -313,7 +313,8 @@ async function enterFinish(save = true) {
 
 function toggleRow(index: number, result: 'DONE' | 'FAILED') {
   const row = rows.value[index]
-  if (!row || !session) return
+  // FIX2-09: an item the play never reached keeps an empty result.
+  if (!row || !session || (endedEarly.value && row.actualSec === null)) return
   const value = toggleResult(row.result, result)
   session.setResult(index, value)
   rows.value = rows.value.map((r, i) => (i === index ? { ...r, result: value } : r))
@@ -324,7 +325,8 @@ function toggleRow(index: number, result: 'DONE' | 'FAILED') {
 
 /**
  * Before the end: confirm, then store what was played as ENDED_EARLY (M0006-10).
- * Returns true when the page may be left.
+ * FIX2-09: like a finished play, the result screen then stays until the user leaves it (← Back), so this returns
+ * false once the play has started (the page stays). Returns true only when nothing was played yet.
  */
 async function endEarly(): Promise<boolean> {
   if (stage.value === 'countdown') {
@@ -345,9 +347,9 @@ async function endEarly(): Promise<boolean> {
     return false
   }
   session.endEarly(performance.now())
-  // If saving fails and the user stays, the results are shown on the Finish screen with a retry.
-  await enterFinish(false)
-  return saveBeforeLeaving('ENDED_EARLY')
+  // Saved at once, as for a finished play; a failure shows "Try again" on the result screen.
+  await enterFinish()
+  return false
 }
 
 /** Saves (with a retry choice on failure). Returns true when the page may be left. */
@@ -514,7 +516,7 @@ onBeforeUnmount(() => {
           <p class="hint muted">Tap ✓ or ✕ to fix a result. Tap it again to clear it.</p>
         </div>
         <div class="finish-list">
-          <PlayResultList :rows="rows" editable @toggle="toggleRow" />
+          <PlayResultList :rows="rows" editable :lock-unreached="endedEarly" @toggle="toggleRow" />
         </div>
       </div>
     </section>

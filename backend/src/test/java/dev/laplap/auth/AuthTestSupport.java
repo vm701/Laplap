@@ -17,9 +17,9 @@ final class AuthTestSupport {
 	private AuthTestSupport() {
 	}
 
-	/** A fresh valid username (4–20 chars) so tests never collide. */
+	/** A fresh valid username (12 chars, FIX2-04) so tests never collide. */
 	static String newUsername() {
-		return "u_" + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
+		return "u_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
 	}
 
 	static String json(Object... keyValues) {

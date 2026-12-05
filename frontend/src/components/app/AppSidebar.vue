@@ -2,8 +2,8 @@
 /**
  * Sidebar of the app screens (8.1): profile and sign-out (SB-01, SB-08), New lap and Community (SB-03),
  * my laps of the last 7 local days grouped by date (SB-04) with a delete menu (SB-05), and View all (SB-06).
- * The username opens my profile (T0001, SB-01); the badge next to it counts unread notifications and opens
- * T0004 (SB-02). FIX-M0005-04: Sign out is a labelled button at the bottom, not hidden in a ⋯ menu.
+ * FIX2-05: the avatar and username open a small menu right there — My profile (T0001) and Sign out; the badge
+ * next to them counts unread notifications and opens T0004 (SB-02).
  * FIX-M0005-01: the logo is not a link here. FIX-M0005-02: the username is never cut off (it wraps instead).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -38,6 +38,8 @@ const route = useRoute()
 const router = useRouter()
 
 const menuFor = ref<number | null>(null)
+/** FIX2-05: the menu under the avatar and username. */
+const profileMenu = ref(false)
 const deleting = ref<number | null>(null)
 
 const badge = computed(() => badgeText(notifications.unread))
@@ -53,6 +55,7 @@ watch(
 )
 
 function openProfile(tab: 'laps' | 'notifications') {
+  profileMenu.value = false
   emit('navigate')
   openMe(tab)
 }
@@ -62,6 +65,14 @@ const currentLapId = computed(() => (route.name === 'lap-edit' ? Number(route.pa
 function onDocumentPointerDown(event: PointerEvent) {
   const target = event.target as HTMLElement
   if (!target.closest('[data-menu]')) menuFor.value = null
+  if (!target.closest('[data-profile-menu]')) profileMenu.value = false
+}
+
+function onProfileMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && profileMenu.value) {
+    event.stopPropagation()
+    profileMenu.value = false
+  }
 }
 
 onMounted(() => {
@@ -76,11 +87,11 @@ function openAll() {
 }
 
 async function signOut() {
+  profileMenu.value = false
   if (!(await editor.confirmLeave())) return
   editor.skipLeaveGuard = true
+  // FIX2-02: the stores of this account are emptied by `installAccountReset` as soon as the user is gone.
   await auth.signOut()
-  notifications.reset()
-  laps.reset()
   await router.replace('/signin')
 }
 
@@ -131,10 +142,29 @@ async function remove(lap: LapSummary) {
     </div>
 
     <div v-if="auth.user" class="profile">
-      <button type="button" class="profile-btn" title="My profile" @click="openProfile('laps')">
-        <UserAvatar :username="auth.user.username" :image-url="auth.user.profileImageUrl" :size="32" />
-        <span class="username">{{ auth.user.username }}</span>
-      </button>
+      <div class="profile-menu" data-profile-menu @keydown="onProfileMenuKeydown">
+        <button
+          type="button"
+          class="profile-btn"
+          title="Account"
+          aria-haspopup="menu"
+          :aria-expanded="profileMenu"
+          @click="profileMenu = !profileMenu"
+        >
+          <UserAvatar :username="auth.user.username" :image-url="auth.user.profileImageUrl" :size="32" />
+          <span class="username">{{ auth.user.username }}</span>
+        </button>
+        <Transition name="menu">
+          <div v-if="profileMenu" class="menu account-menu" role="menu">
+            <button type="button" role="menuitem" class="menu-item" @click="openProfile('laps')">
+              <AppIcon name="user" :size="16" /> My profile
+            </button>
+            <button type="button" role="menuitem" class="menu-item" @click="signOut">
+              <AppIcon name="logout" :size="16" /> Sign out
+            </button>
+          </div>
+        </Transition>
+      </div>
       <button
         type="button"
         class="icon-btn bell"
@@ -210,9 +240,6 @@ async function remove(lap: LapSummary) {
     <button type="button" class="view-all" @click="openAll">
       <AppIcon name="list" /> View all
     </button>
-    <button v-if="auth.user" type="button" class="sign-out" @click="signOut">
-      <AppIcon name="logout" /> Sign out
-    </button>
   </aside>
 </template>
 
@@ -246,9 +273,15 @@ async function remove(lap: LapSummary) {
   align-items: center;
   gap: 2px;
 }
-.profile-btn {
+.profile-menu {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+.account-menu {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
 }
 .bell {
   position: relative;
@@ -484,26 +517,6 @@ async function remove(lap: LapSummary) {
 }
 .view-all:hover {
   color: var(--color-primary);
-}
-.sign-out {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-.sign-out:hover {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
 }
 .menu-enter-active,
 .menu-leave-active {

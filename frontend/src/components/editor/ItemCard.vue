@@ -163,6 +163,7 @@ defineExpose({ focusContent, autosize })
       :value="item.content"
       rows="1"
       :maxlength="MAX_CONTENT"
+      spellcheck="false"
       placeholder="What do you need to do?"
       :aria-label="`Item ${label} content`"
       @input="onContentInput"
@@ -231,11 +232,12 @@ defineExpose({ focusContent, autosize })
 .item-card:has(.contrast-warning:hover, .contrast-warning:focus-visible) {
   z-index: 2;
 }
+/* FIX2-10: under a card whose color panel is open (z-index 2), so swatches under the line stay clickable. */
 .gap {
   position: absolute;
   left: 0;
   right: 0;
-  z-index: 2;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;

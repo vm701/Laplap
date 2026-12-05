@@ -2,7 +2,9 @@
 /**
  * The running item (M0006-03): number, content and timer from top to bottom in the item's colors, the
  * progress `3 / 7`, a bar of the time used, and the controls Prev · Play/Pause · Next with ✕ Not done ·
- * ✓ Done on a row below (M0006-07/08/09, FIX-M0006-03). The bar is moved straight on the DOM every frame (`setProgress`), so the component only
+ * ✓ Done on a row below (M0006-07/08/09, FIX-M0006-03). FIX2-11: the bar and every control sit on a panel of
+ * their own (the app's surface color), so they read the same on any item color; number, content and timer stay in
+ * the item's colors. The bar is moved straight on the DOM every frame (`setProgress`), so the component only
  * re-renders when the shown second changes.
  */
 import { computed, ref } from 'vue'
@@ -64,13 +66,14 @@ defineExpose({ setProgress })
         <template v-if="view.countUp">No time limit · counting up</template>
         <template v-else>of {{ formatDuration(item.plannedSec) }}</template>
       </p>
+    </div>
+
+    <!-- FIX-M0006-03: moving through the lap on the first row, the result (✕ / ✓) on its own row below.
+         FIX2-11: all of it on a fixed panel, apart from the item's colors. -->
+    <div class="controls" data-testid="play-controls">
       <div v-if="!view.countUp" class="track" aria-hidden="true">
         <div ref="bar" class="bar" :class="{ warning: view.warning }" />
       </div>
-    </div>
-
-    <!-- FIX-M0006-03: moving through the lap on the first row, the result (✕ / ✓) on its own row below. -->
-    <div class="controls">
       <div class="nav-row">
         <button
           type="button"
@@ -239,13 +242,12 @@ defineExpose({ setProgress })
   opacity: 0.6;
 }
 .track {
-  width: min(560px, 100%);
+  width: 100%;
   /* FIX-M0006-02: a little thicker (was 6px). */
   height: 9px;
-  margin-top: var(--space-2);
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: var(--color-gray-200);
 }
 .bar {
   height: 100%;
@@ -258,10 +260,19 @@ defineExpose({ setProgress })
 .bar.warning {
   background: var(--color-warning);
 }
+/* FIX2-11: a panel of its own in the app's colors — the controls look the same on every item color. */
 .controls {
   display: grid;
   justify-items: center;
   gap: var(--space-5);
+  justify-self: center;
+  width: min(560px, 100%);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
 }
 .nav-row,
 .mark-row {
@@ -275,9 +286,9 @@ defineExpose({ setProgress })
   place-items: center;
   width: 56px;
   height: 56px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  background: var(--color-surface-sunken);
   color: var(--color-text);
   cursor: pointer;
   transition:
@@ -336,6 +347,7 @@ defineExpose({ setProgress })
 @media (max-width: 480px) {
   .controls {
     gap: var(--space-3);
+    padding: var(--space-4);
   }
   .ctl {
     width: 48px;

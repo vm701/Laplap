@@ -8,8 +8,17 @@ import java.util.regex.Pattern;
  */
 public final class CredentialRules {
 
-	/** 4–20 characters: lowercase letters, digits, underscore. Unique case-insensitively, never changes. */
+	/**
+	 * Any existing username: 4–20 characters, lowercase letters, digits, underscore. Unique case-insensitively,
+	 * never changes. Used where an account is looked up (sign-in, password reset), so names made before FIX2-04
+	 * keep working.
+	 */
 	public static final Pattern USERNAME = Pattern.compile("^[a-z0-9_]{4,20}$");
+
+	/** FIX2-04: a new username (sign-up, availability check) has at most 12 characters. */
+	public static final int NEW_USERNAME_MAX = 12;
+
+	public static final Pattern NEW_USERNAME = Pattern.compile("^[a-z0-9_]{4," + NEW_USERNAME_MAX + "}$");
 
 	public static final int PASSWORD_MIN = 8;
 
@@ -26,6 +35,11 @@ public final class CredentialRules {
 
 	public static boolean isValidUsername(String username) {
 		return username != null && USERNAME.matcher(username).matches();
+	}
+
+	/** Rules for a name being chosen now (FIX2-04): 4–12 characters. */
+	public static boolean isValidNewUsername(String username) {
+		return username != null && NEW_USERNAME.matcher(username).matches();
 	}
 
 	/** 8–64 characters with at least one uppercase, lowercase, digit and special character. */

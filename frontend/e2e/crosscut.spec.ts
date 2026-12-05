@@ -215,7 +215,7 @@ test('TEST-04 sign up → write a lap → Play → history → publish → anoth
   // History shows the play.
   await page.getByRole('button', { name: 'History' }).click()
   const history = page.getByRole('dialog')
-  await expect(history).toContainText(/Finished\s*✓ 2/)
+  await expect(history).toContainText(/Finished\s*✓\s*2/)
   await shot(page, 'TEST-04', '3-history')
   await page.keyboard.press('Escape')
 

@@ -1,9 +1,16 @@
+<script lang="ts">
+import { ref as sharedRef } from 'vue'
+
+/** FIX2-07: which help panel is showing. Only one at a time: opening one closes the other, pinned or not. */
+const showing = sharedRef<string | null>(null)
+</script>
+
 <script setup lang="ts">
 /**
  * Help on hover or focus (M0005-09). FIX-M0005-13: two separate marks — the Excel format (with the template
  * download) next to "Import from Excel", and the keyboard shortcuts — each in its own panel that fits on screen.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { downloadTemplate } from '@/lib/excelImport'
 import { useDialog } from '@/composables/useDialog'
@@ -35,19 +42,32 @@ const buttonLabel = computed(() =>
   props.topic === 'excel' ? 'Help: Excel file format' : 'Help: keyboard shortcuts',
 )
 
+function setOpen(value: boolean) {
+  open.value = value
+  if (value) showing.value = props.topic
+  else if (showing.value === props.topic) showing.value = null
+}
+
+watch(showing, (topic) => {
+  if (topic === props.topic) return
+  if (closeTimer) clearTimeout(closeTimer)
+  pinned.value = false
+  open.value = false
+})
+
 function show() {
   if (closeTimer) clearTimeout(closeTimer)
-  open.value = true
+  setOpen(true)
 }
 
 function hide() {
   if (pinned.value) return
-  closeTimer = setTimeout(() => (open.value = false), 150)
+  closeTimer = setTimeout(() => setOpen(false), 150)
 }
 
 function toggle() {
   pinned.value = !pinned.value
-  open.value = pinned.value
+  setOpen(pinned.value)
 }
 
 async function download() {
@@ -66,7 +86,7 @@ async function download() {
     @mouseleave="hide"
     @focusin="show"
     @focusout="hide"
-    @keydown.esc.stop="((pinned = false), (open = false))"
+    @keydown.esc.stop="((pinned = false), setOpen(false))"
   >
     <button
       type="button"

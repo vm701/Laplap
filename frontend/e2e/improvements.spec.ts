@@ -90,10 +90,10 @@ test.describe('FIX-M0005-09 / FIX-M0005-11 editor toolbar and re-publish', () =>
     const after = await save.boundingBox()
     expect(after?.y).toBe(before?.y)
 
-    // FIX-M0005-10: the disabled History button has no "not allowed" cursor.
+    // FIX2-06 (reverses FIX-M0005-10): the disabled History button shows the "not allowed" cursor again.
     const history = page.getByRole('button', { name: 'History' })
     await expect(history).toBeDisabled()
-    expect(await history.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('not-allowed')
+    expect(await history.evaluate((el) => getComputedStyle(el).cursor)).toBe('not-allowed')
 
     await page.getByRole('button', { name: 'Add item' }).first().click()
     await page.getByPlaceholder('What do you need to do?').first().fill('First version')
@@ -461,11 +461,11 @@ test.describe('FIX-M0005-08 / -12 / -13 / -14 / -15 / -18 / -19 / -22 item editi
 })
 
 test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
-  test('a 20-character username is never cut off, even on narrow screens', async ({ page }) => {
+  test('the longest username (12 characters, FIX2-04) is never cut off, even on narrow screens', async ({ page }) => {
     // The widest characters a username can have.
     const accounts = await runAccounts(PREFIX, ['wmwmwmwmwmwmwmwmwmwmwm'] as const)
-    const account = Object.values(accounts)[0]!
-    expect(account.username).toHaveLength(20)
+    const account = accounts.wmwmwmwmwmwmwmwmwmwmwm
+    expect(account.username).toHaveLength(12)
     await signInAs(page, account)
     for (const [width, mobile] of [
       [1440, false],
@@ -498,7 +498,7 @@ test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
     }
   })
 
-  test('logo stays put, the sidebar can be resized within limits, Sign out is visible', async ({
+  test('logo stays put, the sidebar can be resized within limits, Sign out is in the profile menu', async ({
     page,
   }) => {
     const { side } = await runAccounts(PREFIX, ['side'] as const)
@@ -539,8 +539,11 @@ test.describe('FIX-M0005-01 / -02 / -03 / -04 sidebar', () => {
     await handle.dblclick()
     await expect.poll(widthOf).toBe(272)
 
-    // FIX-M0005-04
-    await page.getByRole('button', { name: 'Sign out' }).click()
+    // FIX2-05 (replaces FIX-M0005-04): no Sign out row at the bottom; it is in the menu of the avatar and name.
+    await expect(aside.locator('.sign-out')).toHaveCount(0)
+    await aside.locator('.profile-btn').click()
+    await expect(page.getByRole('menuitem')).toHaveText(['My profile', 'Sign out'])
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/signin/)
   })
 })
@@ -750,14 +753,25 @@ test.describe('FIX-M0007-01…04 / FIX-P0002-01…03 / FIX-T0001-01 / -02 / FIX-
     const dialog = page.locator('[role="dialog"][aria-modal="true"]').last()
     const row = dialog.locator('.row.row-btn').first()
     await expect(row).toBeVisible()
-    // FIX-T0001-02
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(54) // was about 40
+    // FIX-T0001-02, FIX2-16: roomier than the original 40 px, a little less than FIX-T0001-02's 56 px.
+    const rowHeight = (await row.boundingBox())!.height
+    expect(rowHeight).toBeGreaterThanOrEqual(48)
+    expect(rowHeight).toBeLessThan(54)
 
-    // FIX-T0001-01: the underline moves to the new tab, and for a moment both tabs are on screen.
+    // FIX-T0001-01: the underline moves to the new tab. FIX2-15: the old tab's text is never visible after the
+    // click, however fast the tabs change.
     const indicator = dialog.locator('.indicator')
     const x0 = (await indicator.boundingBox())!.x
+    const visiblePanels = () =>
+      dialog
+        .locator('.panel > *')
+        .evaluateAll((els) => els.filter((el) => getComputedStyle(el).visibility !== 'hidden').length)
+    for (const name of ['Followers', 'Notifications', 'My laps']) {
+      await dialog.getByRole('tab', { name }).click()
+      expect(await visiblePanels()).toBe(1)
+    }
     await dialog.getByRole('tab', { name: 'Following' }).click()
-    await expect.poll(async () => dialog.locator('.panel > *').count()).toBe(2)
+    expect(await visiblePanels()).toBe(1)
     await expect.poll(async () => (await indicator.boundingBox())!.x).toBeGreaterThan(x0 + 20)
     const tab = (await dialog.getByRole('tab', { name: 'Following' }).boundingBox())!
     await expect
@@ -772,7 +786,8 @@ test.describe('FIX-M0007-01…04 / FIX-P0002-01…03 / FIX-T0001-01 / -02 / FIX-
       .locator('.row.row-btn')
       .first()
     await expect(published).toBeVisible()
-    expect((await published.boundingBox())!.height).toBeGreaterThanOrEqual(54)
+    expect((await published.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    expect((await published.boundingBox())!.height).toBeLessThan(54)
   })
 })
 

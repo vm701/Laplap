@@ -70,7 +70,11 @@ defineExpose({
 }
 .grip-field textarea {
   resize: none;
-  padding-bottom: 18px;
+  /* FIX2-20: a little room around the text, square corners, slightly smaller type. */
+  padding: 8px 10px 18px;
+  border-radius: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 .grip {
   position: absolute;

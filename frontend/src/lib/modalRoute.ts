@@ -15,8 +15,12 @@ export interface ModalRoute {
 
 export const MODAL_QUERY = 'm'
 
-/** Deeper stacks than this are not restored from a URL. */
-export const MAX_ROUTED_MODALS = 8
+/**
+ * FIX2-17: at most this many modals are open at once, of any kind (profiles, laps, history, View all). Opening one
+ * more closes the bottom one. A URL never restores a deeper stack either.
+ */
+export const MAX_MODALS = 4
+export const MAX_ROUTED_MODALS = MAX_MODALS
 
 export const PROFILE_TABS = ['laps', 'following', 'followers', 'notifications'] as const
 export type ProfileTab = (typeof PROFILE_TABS)[number]
