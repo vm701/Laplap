@@ -1,0 +1,88 @@
+# Laplap Redis: sessions and notification Pub/Sub (INF-05, INF-10). Password from Secret laplap-app.
+apiVersion: v1
+kind: Service
+metadata:
+  name: laplap-redis
+spec:
+  clusterIP: None
+  selector:
+    app: laplap-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: laplap-redis
+spec:
+  serviceName: laplap-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: laplap-redis
+  template:
+    metadata:
+      labels:
+        app: laplap-redis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: redis
+          image: redis:8.10
+          # The password is passed as config on stdin so it never shows in the process list;
+          # exec keeps redis-server as PID 1 so it receives SIGTERM.
+          command:
+            - sh
+            - -c
+            - |
+              exec redis-server --dir /data --appendonly yes --maxmemory 192mb --maxmemory-policy noeviction - <<CONF
+              requirepass "$REDIS_PASSWORD"
+              CONF
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: laplap-app
+                  key: REDIS_PASSWORD
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 1Gi

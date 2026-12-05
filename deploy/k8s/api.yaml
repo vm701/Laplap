@@ -1,0 +1,99 @@
+# laplap-api: Spring Boot, served at /api (INF-10). Settings come from Secret laplap-app (INF-05).
+apiVersion: v1
+kind: Service
+metadata:
+  name: laplap-api
+  annotations:
+    # SSE (INF-11): no response timeout towards the API; see ingress.yaml.
+    traefik.ingress.kubernetes.io/service.serverstransport: laplap-laplap-api@kubernetescrd
+spec:
+  selector:
+    app: laplap-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: laplap-api
+spec:
+  replicas: 1
+  revisionHistoryLimit: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: laplap-api
+  template:
+    metadata:
+      labels:
+        app: laplap-api
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: api
+          image: ghcr.io/vm701/laplap-api:__IMAGE_TAG__
+          envFrom:
+            - secretRef:
+                name: laplap-app
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          lifecycle:
+            # Let Traefik drop this pod from its endpoints before Spring starts shutting down.
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # Tomcat work files and multipart parts only; uploads go to Object Storage (INF-08).
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

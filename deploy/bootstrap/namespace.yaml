@@ -1,0 +1,141 @@
+# laplap namespace and its guard rails (INF-09). Applied by the admin account only (bootstrap step 4).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: laplap
+  labels:
+    app.kubernetes.io/part-of: laplap
+---
+# The VM is shared with other projects: about 2Gi of memory for Laplap (INF-10).
+# Limits leave room for one extra api pod during a rolling update (maxSurge 1).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: laplap-quota
+  namespace: laplap
+spec:
+  hard:
+    requests.cpu: "1500m"
+    requests.memory: 2Gi
+    limits.cpu: "5"
+    limits.memory: 3Gi
+    pods: "15"
+    persistentvolumeclaims: "3"
+    requests.storage: 5Gi
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+---
+# Defaults for containers that set no resources (e.g. the cert-manager HTTP-01 solver).
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: laplap-limits
+  namespace: laplap
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 20m
+        memory: 32Mi
+      default:
+        cpu: 200m
+        memory: 128Mi
+      max:
+        memory: 1Gi
+---
+# Deny incoming traffic by default; allow the same namespace and the cluster Traefik (kube-system).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: laplap
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-same-namespace-and-traefik
+  namespace: laplap
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+---
+# Deploy identity (INF-06, INF-09): used only by the `deploy` Linux account's kubeconfig.
+# It can roll out the app in this namespace; it cannot read Secrets or change quotas, policies or RBAC.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: laplap
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deployer-token
+  namespace: laplap
+  annotations:
+    kubernetes.io/service-account.name: deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: deployer
+  namespace: laplap
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets", "controllerrevisions"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events", "endpoints", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["traefik.io"]
+    resources: ["middlewares", "serverstransports"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates", "certificaterequests"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["acme.cert-manager.io"]
+    resources: ["orders", "challenges"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: laplap
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: deployer
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: laplap

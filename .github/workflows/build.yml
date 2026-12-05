@@ -1,0 +1,141 @@
+# build (INF-06): after a merge to main, test, then build the linux/arm64 images and push them to GHCR,
+# tagged with the commit hash. It never deploys; run the `deploy` workflow for that.
+# The jar and the Vue build are made on the x86 runner; the Dockerfiles only copy them onto arm64
+# base images, so no emulation is needed.
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test and build the jar
+        run: |
+          ./gradlew test bootJar --no-daemon
+          jar=$(ls build/libs/*.jar | grep -v -- '-plain\.jar$')
+          mv "$jar" build/libs/app.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-jar
+          path: backend/build/libs/app.jar
+          retention-days: 1
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+          retention-days: 7
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 1
+
+  images:
+    name: images
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-jar
+          path: backend/build/libs
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: frontend/dist
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push laplap-api (linux/arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: ghcr.io/${{ github.repository_owner }}/laplap-api:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Build and push laplap-web (linux/arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: ghcr.io/${{ github.repository_owner }}/laplap-web:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Check the platform
+        run: |
+          for name in laplap-api laplap-web; do
+            ref="ghcr.io/${{ github.repository_owner }}/$name:${{ github.sha }}"
+            docker buildx imagetools inspect "$ref" | tee /dev/stderr | grep -q 'linux/arm64' \
+              || { echo "::error::$ref is not linux/arm64"; exit 1; }
+          done
+
+  cleanup:
+    name: cleanup
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      matrix:
+        package: [laplap-api, laplap-web]
+    steps:
+      - name: Keep the 10 newest images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ matrix.package }}
+          package-type: container
+          min-versions-to-keep: 10

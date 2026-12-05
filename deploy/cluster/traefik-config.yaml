@@ -1,0 +1,17 @@
+# Cluster Traefik settings (k3s HelmChartConfig, kube-system). Applied by the admin account only.
+# - Long-lived requests: Traefik v3 closes a request after 60s by default (entry point readTimeout),
+#   which would cut SSE streams (INF-11, RT-04: 30-minute streams). Allow just over 30 minutes.
+# - Client IP: externalTrafficPolicy Local keeps the visitor's address, which rate limits use (SEC-04).
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    additionalArguments:
+      - "--entryPoints.web.transport.respondingTimeouts.readTimeout=1860s"
+      - "--entryPoints.websecure.transport.respondingTimeouts.readTimeout=1860s"
+    service:
+      spec:
+        externalTrafficPolicy: Local
