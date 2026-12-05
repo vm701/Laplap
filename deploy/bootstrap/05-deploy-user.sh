@@ -52,7 +52,16 @@ KUBECONFIG
 chown deploy:deploy "$home/.kube/config"; chmod 600 "$home/.kube/config"
 unset token
 
+# k3s's kubectl prefers /etc/rancher/k3s/k3s.yaml (root only) unless KUBECONFIG is set. bash reads
+# ~/.bashrc for SSH commands too, so set it there, above Ubuntu's "not interactive → return" line.
+line='export KUBECONFIG="$HOME/.kube/config"'
+touch "$home/.bashrc"
+if ! grep -qxF "$line" "$home/.bashrc"; then
+  { echo "$line"; cat "$home/.bashrc"; } > "$home/.bashrc.new" && mv "$home/.bashrc.new" "$home/.bashrc"
+fi
+chown deploy:deploy "$home/.bashrc"
+
 echo "deploy account ready; groups: $(id -nG deploy)"
-sudo -u deploy -H kubectl auth can-i patch deployments -n laplap
-sudo -u deploy -H kubectl auth can-i get secrets -n laplap || true
-sudo -u deploy -H kubectl auth can-i get pods -n kube-system || true
+sudo -u deploy -H env KUBECONFIG="$home/.kube/config" kubectl auth can-i patch deployments -n laplap
+sudo -u deploy -H env KUBECONFIG="$home/.kube/config" kubectl auth can-i get secrets -n laplap || true
+sudo -u deploy -H env KUBECONFIG="$home/.kube/config" kubectl auth can-i get pods -n kube-system || true

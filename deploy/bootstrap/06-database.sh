@@ -2,7 +2,7 @@
 # INF-12 step 6: the laplap database and the laplap_app account on the shared HeatWave MySQL (INF-05).
 # HeatWave has only a VCN private address, so this runs on the VM. Values arrive on stdin as KEY=VALUE
 # lines and are never put on a command line:
-#   MYSQL_HOST, ADMIN_USER, ADMIN_PASSWORD, APP_PASSWORD (letters and digits, 24+ characters)
+#   MYSQL_HOST, ADMIN_USER, ADMIN_PASSWORD, APP_PASSWORD (24+ characters from A-Z a-z 0-9 - _ . ~, with each kind present; HeatWave's password policy)
 # Usage: sudo bash 06-database.sh < <values file>
 # Safe to run again: the database is created if missing; the account is created if missing and its
 # password is set to APP_PASSWORD.
@@ -17,7 +17,8 @@ done
 for key in MYSQL_HOST ADMIN_USER ADMIN_PASSWORD APP_PASSWORD; do
   [ -n "${v[$key]:-}" ] || { echo "missing $key on stdin" >&2; exit 1; }
 done
-[[ "${v[APP_PASSWORD]}" =~ ^[A-Za-z0-9]{24,}$ ]] || { echo "APP_PASSWORD must be 24+ letters and digits" >&2; exit 1; }
+[[ "${v[APP_PASSWORD]}" =~ ^[A-Za-z0-9._~-]{24,}$ && "${v[APP_PASSWORD]}" =~ [A-Z] && "${v[APP_PASSWORD]}" =~ [a-z] && "${v[APP_PASSWORD]}" =~ [0-9] && "${v[APP_PASSWORD]}" =~ [._~-] ]] \
+  || { echo "APP_PASSWORD must be 24+ of A-Z a-z 0-9 - _ . ~ with each kind present" >&2; exit 1; }
 [[ "${v[MYSQL_HOST]}" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "MYSQL_HOST looks wrong" >&2; exit 1; }
 for key in ADMIN_USER ADMIN_PASSWORD; do
   [[ "${v[$key]}" != *[\"\\]* ]] || { echo "$key contains \" or \; set it by hand" >&2; exit 1; }

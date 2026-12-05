@@ -119,8 +119,11 @@ jobs:
         run: |
           for name in laplap-api laplap-web; do
             ref="ghcr.io/${{ github.repository_owner }}/$name:${{ github.sha }}"
-            docker buildx imagetools inspect "$ref" | tee /dev/stderr | grep -q 'linux/arm64' \
-              || { echo "::error::$ref is not linux/arm64"; exit 1; }
+            # A single-platform push has no index, so read the platform from the image config.
+            platform=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}' \
+              | jq -r 'if has("architecture") then .os + "/" + .architecture else (keys | join(",")) end')
+            echo "$ref → $platform"
+            [ "$platform" = "linux/arm64" ] || { echo "::error::$ref is $platform, not linux/arm64"; exit 1; }
           done
 
   cleanup:

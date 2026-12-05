@@ -13,6 +13,8 @@ else
   INSTALL_K3S_VERSION="$version" INSTALL_K3S_EXEC="server --write-kubeconfig-mode 600" sh /tmp/k3s-install.sh
   rm -f /tmp/k3s-install.sh
 fi
+# Right after install the node may not be registered yet; wait for it to appear, then for Ready.
+for _ in $(seq 1 60); do [ -n "$(k3s kubectl get nodes -o name 2>/dev/null)" ] && break; sleep 3; done
 k3s kubectl wait --for=condition=Ready node --all --timeout=180s
 k3s kubectl -n kube-system rollout status deploy/coredns --timeout=180s
 echo "waiting for Traefik"

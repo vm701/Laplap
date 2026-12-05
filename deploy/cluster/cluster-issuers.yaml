@@ -15,6 +15,9 @@ spec:
       - http01:
           ingress:
             ingressClassName: traefik
+            # ClusterIP, not the default NodePort: Traefik reaches it inside the cluster, and project
+            # quotas forbid NodePort services (deploy/bootstrap/namespace.yaml).
+            serviceType: ClusterIP
 ---
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -30,3 +33,6 @@ spec:
       - http01:
           ingress:
             ingressClassName: traefik
+            # ClusterIP, not the default NodePort: Traefik reaches it inside the cluster, and project
+            # quotas forbid NodePort services (deploy/bootstrap/namespace.yaml).
+            serviceType: ClusterIP
