@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { markRaw, ref, type Component } from 'vue'
-import { MAX_ROUTED_MODALS, sameRoute, type ModalRoute } from '@/lib/modalRoute'
+import { MAX_MODALS, sameRoute, type ModalRoute } from '@/lib/modalRoute'
 
 /**
  * Programmatic modal stack (COM-06). Screens such as P0001, T0001 or C0002 are opened with
@@ -42,6 +42,9 @@ export const useModalStore = defineStore('modals', () => {
     props: Record<string, unknown> = {},
     options: ModalOptions = {},
   ): OpenedModal<T> {
+    // FIX2-17: never more than MAX_MODALS open; the bottom ones (hidden under the others) go first, at once.
+    const live = entries.value.filter((e) => e.open)
+    for (const old of live.slice(0, Math.max(0, live.length - MAX_MODALS + 1))) drop(old.id)
     const id = nextId++
     let resolve!: (result: unknown) => void
     const result = new Promise<T | undefined>((r) => (resolve = r as (value: unknown) => void))
@@ -54,7 +57,7 @@ export const useModalStore = defineStore('modals', () => {
    * - The same screen is already open somewhere in the stack (same `kind.value`; my profile on any tab) → go back
    *   to it: everything above it closes, and my profile switches to the asked tab. Profile → lap → profile → lap
    *   therefore never grows the stack or the URL.
-   * - Otherwise it opens on top; at `MAX_ROUTED_MODALS` routed modals the top one is replaced instead.
+   * - Otherwise it opens on top. FIX2-17: like every modal, at most `MAX_MODALS` stay open — the bottom one closes.
    */
   function openRouted<T = unknown>(
     component: Component,
@@ -73,11 +76,6 @@ export const useModalStore = defineStore('modals', () => {
       if (want.kind === 'me') setRoute(existing.id, want)
       return { id: existing.id, result: existing.result as Promise<T | undefined> }
     }
-    if (routed.length >= MAX_ROUTED_MODALS) {
-      const top = routed[routed.length - 1] as ModalEntry
-      closeAbove(live, top)
-      close(top.id)
-    }
     return open<T>(component, props, options)
   }
 
@@ -93,6 +91,14 @@ export const useModalStore = defineStore('modals', () => {
     if (!entry || !entry.open) return
     entry.open = false
     entry.resolve(result)
+  }
+
+  /** FIX2-17: removes a covered modal at once (no leave animation: nobody can see it). */
+  function drop(id: number) {
+    const index = entries.value.findIndex((e) => e.id === id)
+    if (index === -1) return
+    const [entry] = entries.value.splice(index, 1)
+    if (entry!.open) entry!.resolve(undefined)
   }
 
   function closeTop(result?: unknown) {

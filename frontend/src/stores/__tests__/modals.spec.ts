@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import { MAX_ROUTED_MODALS, type ModalRoute } from '@/lib/modalRoute'
+import { MAX_MODALS, MAX_ROUTED_MODALS, type ModalRoute } from '@/lib/modalRoute'
 import { useModalStore } from '@/stores/modals'
 
 const Dummy = () => h('div')
@@ -36,5 +36,35 @@ describe('routed modal stack (FIX-T0002-01, FIX-T0003-01)', () => {
     const open = routes()
     expect(open).toHaveLength(MAX_ROUTED_MODALS)
     expect(open.at(-1)).toBe(`lap.${MAX_ROUTED_MODALS + 3}`)
+  })
+})
+
+describe('modal stack limit (FIX2-17)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('never keeps more than MAX_MODALS open, of any kind; the bottom ones go first', () => {
+    const modals = useModalStore()
+    const results: Promise<unknown>[] = []
+    for (let i = 1; i <= 40; i++) {
+      const opened =
+        i % 3 === 0
+          ? modals.open(Dummy, {}, { title: `plain ${i}` })
+          : modals.openRouted(Dummy, {}, { title: `lap ${i}`, route: { kind: 'lap', value: String(i) } })
+      results.push(opened.result)
+      expect(modals.entries.filter((e) => e.open).length).toBeLessThanOrEqual(MAX_MODALS)
+    }
+    expect(modals.entries).toHaveLength(MAX_MODALS) // dropped ones are removed at once, not kept for animation
+    expect(modals.entries.at(-1)?.options.title).toBe('lap 40')
+    return expect(Promise.all(results.slice(0, 36))).resolves.toBeDefined()
+  })
+
+  it('opening and closing many times leaves nothing behind', () => {
+    const modals = useModalStore()
+    for (let i = 0; i < 50; i++) {
+      const { id } = modals.open(Dummy)
+      modals.close(id)
+      modals.remove(id) // what ModalHost does after the leave animation
+    }
+    expect(modals.entries).toEqual([])
   })
 })

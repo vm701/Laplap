@@ -4,7 +4,7 @@
  * and status filters (P0002-01/02). Infinite scroll with a keyset cursor (COM-08); clicking a lap closes
  * the modal and opens it in the editor (P0002-03).
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -52,6 +52,10 @@ watch(title, () => {
   titleTimer = setTimeout(search, 300)
 })
 watch([fromDate, toDate, status], search)
+// FIX2-17: a closed modal leaves no timer behind.
+onBeforeUnmount(() => {
+  if (titleTimer) clearTimeout(titleTimer)
+})
 
 function search() {
   if (titleTimer) clearTimeout(titleTimer)

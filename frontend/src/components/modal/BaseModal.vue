@@ -14,8 +14,12 @@ const props = withDefaults(
     size?: 'sm' | 'md' | 'lg'
     closeOnBackdrop?: boolean
     showClose?: boolean
+    /** FIX2-17: covered by at least two modals — kept, but not rendered. */
+    buried?: boolean
+    /** FIX2-17: only the bottom modal blurs the page; the ones above only darken. */
+    blur?: boolean
   }>(),
-  { title: undefined, size: 'md', closeOnBackdrop: true, showClose: true },
+  { title: undefined, size: 'md', closeOnBackdrop: true, showClose: true, buried: false, blur: true },
 )
 
 const emit = defineEmits<{
@@ -61,9 +65,11 @@ function register() {
 
 function unregister() {
   if (layerId === null) return
+  // FIX2-17: a covered modal closed by the stack limit must not pull focus out of the one on top.
+  const wasTop = overlay.isTop(layerId)
   overlay.remove(layerId)
   layerId = null
-  previouslyFocused?.focus?.()
+  if (wasTop) previouslyFocused?.focus?.()
   previouslyFocused = null
 }
 
@@ -82,6 +88,7 @@ onBeforeUnmount(unregister)
       <div
         v-if="open"
         class="modal-backdrop"
+        :class="{ buried, 'no-blur': !blur }"
         data-testid="modal-backdrop"
         @mousedown.self="onBackdropClick"
       >
@@ -139,6 +146,14 @@ onBeforeUnmount(unregister)
   padding: var(--space-4);
   background: var(--color-backdrop);
   backdrop-filter: blur(2px);
+}
+.modal-backdrop.no-blur {
+  backdrop-filter: none;
+}
+/* FIX2-17: deep in the stack — not drawn at all (and its lists stop loading, nothing intersects). */
+.modal-backdrop.buried {
+  visibility: hidden;
+  content-visibility: hidden;
 }
 
 .modal-panel {
