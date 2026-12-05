@@ -7,7 +7,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { notificationsApi, type AppNotification } from '@/api/notifications'
 import { useAppModals } from '@/composables/useAppModals'
@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="tab">
-    <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="5" :height="56" />
+    <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
     <div v-else-if="list.loadedOnce.value && rows().length === 0" class="empty">
       <AppIcon name="bell" :size="28" />
       <p>No notifications yet.</p>

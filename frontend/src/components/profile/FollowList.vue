@@ -6,7 +6,7 @@
 import { onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { usersApi, type FollowRow } from '@/api/users'
 import { useAppModals } from '@/composables/useAppModals'
@@ -58,7 +58,7 @@ onMounted(() => void list.reset())
 
 <template>
   <div class="tab">
-    <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="5" :height="48" />
+    <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
     <div v-else-if="list.loadedOnce.value && list.items.value.length === 0" class="empty">
       <AppIcon name="users" :size="28" />
       <p v-if="kind === 'following'">You're not following anyone yet. Find people in the Community.</p>

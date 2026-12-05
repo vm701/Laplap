@@ -88,8 +88,12 @@ export const router = createRouter({
   routes,
   scrollBehavior: (to, _from, saved) => {
     if (saved) return saved
-    // M0001-02: landing sections (#features) scroll smoothly below the sticky header.
-    if (to.hash) return { el: to.hash, top: 80, behavior: 'smooth' }
+    // M0001-02: landing sections (#features) scroll smoothly to just below the sticky header — exactly its height,
+    // so nothing of the section above shows between them.
+    if (to.hash) {
+      const header = document.querySelector<HTMLElement>('[data-sticky-header]')
+      return { el: to.hash, top: header?.offsetHeight ?? 0, behavior: 'smooth' }
+    }
     return { top: 0 }
   },
 })

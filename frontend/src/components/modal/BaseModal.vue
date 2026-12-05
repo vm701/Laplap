@@ -177,6 +177,13 @@ onBeforeUnmount(unregister)
 .modal-lg {
   max-width: var(--modal-width-lg);
 }
+/* Content popups (lap, profiles, lists, history) keep one fixed size from the moment they open: loading, a tab
+   change or more rows never grow or shrink the panel; the body scrolls instead. Small ones (the image cropper)
+   fit their fixed content. */
+.modal-md,
+.modal-lg {
+  height: var(--modal-height);
+}
 
 .modal-header {
   display: flex;
@@ -253,6 +260,10 @@ onBeforeUnmount(unregister)
     max-width: none;
     max-height: 92vh;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+  .modal-md,
+  .modal-lg {
+    height: 88vh;
   }
   .modal-enter-from .modal-panel,
   .modal-leave-to .modal-panel {

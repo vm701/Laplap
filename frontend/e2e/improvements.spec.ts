@@ -438,7 +438,7 @@ test.describe('FIX-M0005-08 / -12 / -13 / -14 / -15 / -18 / -19 / -22 item editi
       history.pushState({}, '', new URL(url).pathname)
       dispatchEvent(new PopStateEvent('popstate'))
     }, firstUrl)
-    await expect(page.getByRole('progressbar', { name: 'Loading lap' })).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Loading lap' })).toBeVisible()
     await expect(page.getByLabel('Lap title')).toHaveValue('Switch first')
     expect(
       seen.filter((t) => t === 'Switch second').length,

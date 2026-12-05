@@ -4,6 +4,7 @@
  * (P0001-02), an accordion with every played item as recorded (P0001-03, P0001-04), delete after a
  * confirmation (P0001-05), empty state and infinite scroll (P0001-06).
  */
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -74,9 +75,7 @@ onMounted(() => void list.reset())
 
 <template>
   <div class="history" aria-live="polite">
-    <template v-if="!list.loadedOnce.value && list.loading.value">
-      <div v-for="n in 4" :key="n" class="skeleton" />
-    </template>
+    <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
 
     <div v-else-if="list.loadedOnce.value && list.items.value.length === 0 && !list.error.value" class="empty">
       <AppIcon name="history" :size="28" />
@@ -290,18 +289,6 @@ onMounted(() => void list.reset())
 }
 .row-move {
   transition: transform var(--duration-normal) var(--ease-standard);
-}
-.skeleton {
-  height: 52px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(90deg, var(--color-gray-100), var(--color-gray-50), var(--color-gray-100));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 .empty,
 .error {

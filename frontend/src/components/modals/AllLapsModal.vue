@@ -4,6 +4,7 @@
  * and status filters (P0002-01/02). Infinite scroll with a keyset cursor (COM-08); clicking a lap closes
  * the modal and opens it in the editor (P0002-03).
  */
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import { useRouter } from 'vue-router'
@@ -120,9 +121,7 @@ onMounted(() => void list.reset())
     </form>
 
     <div class="results" :class="{ stale: list.refreshing.value }" aria-live="polite" :aria-busy="list.loading.value">
-      <template v-if="!list.loadedOnce.value && list.loading.value">
-        <div v-for="n in 6" :key="n" class="skeleton" :style="{ width: `${90 - n * 6}%` }" />
-      </template>
+      <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
 
       <div v-else-if="list.loadedOnce.value && list.items.value.length === 0" class="empty">
         <AppIcon name="list" :size="28" />
@@ -312,18 +311,6 @@ ul {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
-}
-.skeleton {
-  height: 40px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(90deg, var(--color-gray-100), var(--color-gray-50), var(--color-gray-100));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 .empty,
 .error {

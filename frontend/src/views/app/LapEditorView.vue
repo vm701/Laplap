@@ -3,6 +3,7 @@
  * M0005 lap editor: title, toolbar (Save, Play!, Private/Published, History, +, Excel import, help),
  * the item list, keyboard shortcuts and the save policy (M0005-21 – 24, DEL-02, DEL-04, DB-05).
  */
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -63,7 +64,7 @@ const published = computed(() => editor.visibility === 'PUBLISHED')
 const hasItems = computed(() => editor.items.length > 0)
 const sidebarHidden = computed(() => (sidebar ? !sidebar.isVisible() : false))
 const statusText = computed(() => {
-  if (loading.value) return 'Loading…'
+  if (loading.value) return ''
   if (saving.value) return 'Saving…'
   if (editor.dirty) return 'Unsaved changes'
   return editor.isNew ? 'Not saved yet' : 'Saved'
@@ -605,8 +606,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="scroller" class="editor-screen" @click="onBackgroundClick">
-    <div v-if="loading" class="load-bar" role="progressbar" aria-label="Loading lap" />
-    <div class="editor" :class="{ 'with-toggle': sidebarHidden }">
+    <!-- FIX-M0005-22: until the lap has arrived the editing area shows nothing but a spinner in its middle. -->
+    <div v-if="loading" class="screen-loading">
+      <LoadingSpinner label="Loading lap" :size="36" />
+    </div>
+    <div v-else class="editor" :class="{ 'with-toggle': sidebarHidden }">
       <header class="header">
         <!-- FIX-M0005-11: who can see it sits small above the title; the work buttons stay below it. -->
         <div class="meta-row" :class="{ hidden: loading }">
@@ -630,12 +634,7 @@ onBeforeUnmount(() => {
             </span>
           </Transition>
         </div>
-        <!-- FIX-M0005-22: a moving "…" stands in for the title until the lap has arrived. -->
-        <p v-if="loading" class="title-loading" role="status">
-          Loading<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
-        </p>
         <input
-          v-else
           :value="editor.title"
           class="title-input"
           :maxlength="TITLE_MAX"
@@ -663,7 +662,7 @@ onBeforeUnmount(() => {
           <template v-else>Based on a lap that's no longer available</template>
         </p>
         <div class="actions">
-          <span class="status" :class="{ dirty: editor.dirty, saving }" role="status" aria-live="polite">
+          <span class="status" :class="{ dirty: editor.dirty, saving, hidden: loading }" role="status" aria-live="polite">
             <span class="status-dot" />
             {{ statusText }}
           </span>
@@ -719,11 +718,7 @@ onBeforeUnmount(() => {
         <span v-if="!loading" class="count" :class="{ full: editor.isFull }">{{ editor.items.length }} / {{ MAX_ITEMS }}</span>
       </div>
 
-      <div v-if="loading" class="skeletons" aria-busy="true">
-        <div v-for="n in 4" :key="n" class="skeleton-card" />
-      </div>
-
-      <div v-else-if="loadError" class="state error">
+      <div v-if="loadError" class="state error">
         <p>{{ loadError }}</p>
         <button type="button" class="btn btn-secondary" @click="load">Try again</button>
       </div>
@@ -753,6 +748,11 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow-y: auto;
   scroll-padding: var(--space-16);
+}
+.screen-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
 }
 .editor {
   max-width: 920px;
@@ -807,61 +807,8 @@ onBeforeUnmount(() => {
   line-height: var(--line-height-tight);
 }
 /* FIX-M0005-22 */
-.title-loading {
-  margin: 0;
-  padding: var(--space-1) 0;
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
-  line-height: var(--line-height-tight);
-  color: var(--color-gray-300);
-}
-.dots span {
-  animation: dot-blink 1.2s infinite both;
-}
-.dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.dots span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-@keyframes dot-blink {
-  0%,
-  80%,
-  100% {
-    opacity: 0.2;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-.load-bar {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  height: 3px;
-  margin-bottom: -3px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-}
-.load-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 35%;
-  border-radius: 2px;
-  background: var(--color-primary);
-  animation: load-slide 1s var(--ease-standard) infinite;
-}
-@keyframes load-slide {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-.meta-row.hidden {
+.meta-row.hidden,
+.status.hidden {
   visibility: hidden;
 }
 .title-input::placeholder {
@@ -997,22 +944,6 @@ onBeforeUnmount(() => {
 .count.full {
   color: var(--color-danger);
   font-weight: var(--font-weight-semibold);
-}
-.skeletons {
-  display: grid;
-  gap: var(--space-2);
-}
-.skeleton-card {
-  height: 52px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(90deg, var(--color-gray-100), var(--color-gray-50), var(--color-gray-100));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 .state {
   display: grid;

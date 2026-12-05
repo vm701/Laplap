@@ -6,7 +6,7 @@
 import { onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { lapsApi, type LapSort, type LapSummary } from '@/api/laps'
 import type { LapDetail } from '@/api/community'
 import { useAppModals } from '@/composables/useAppModals'
@@ -67,7 +67,7 @@ onMounted(() => void list.reset())
       </div>
     </div>
 
-    <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="6" :height="44" />
+    <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
     <div v-else-if="list.loadedOnce.value && list.items.value.length === 0" class="empty">
       <AppIcon name="list" :size="28" />
       <p>You have no laps yet. Create one with <strong>+ New lap</strong>.</p>

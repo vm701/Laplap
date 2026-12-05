@@ -6,7 +6,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import PrivateLapDetail from '@/components/modals/PrivateLapDetail.vue'
 import PublishedLapDetail from '@/components/modals/PublishedLapDetail.vue'
 import { communityApi, type LapDetail } from '@/api/community'
@@ -73,10 +73,7 @@ onMounted(load)
 
 <template>
   <div class="detail">
-    <div v-if="!lap && !failedToLoad" class="loading">
-      <SkeletonRows :count="1" :height="28" />
-      <SkeletonRows :count="5" :height="52" />
-    </div>
+    <LoadingSpinner v-if="!lap && !failedToLoad" />
 
     <div v-else-if="failedToLoad" class="error">
       <p>{{ failedToLoad }}</p>
@@ -108,10 +105,6 @@ onMounted(load)
   display: grid;
   gap: var(--space-4);
   min-height: 40vh;
-}
-.loading {
-  display: grid;
-  gap: var(--space-4);
 }
 .error {
   display: grid;

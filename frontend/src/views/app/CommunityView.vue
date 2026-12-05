@@ -8,7 +8,7 @@ import { computed, inject, onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DateField from '@/components/ui/DateField.vue'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { SIDEBAR_KEY } from '@/components/app/sidebarContext'
 import { communityApi, type CommunityLap, type CommunitySort, type LapDetail } from '@/api/community'
@@ -162,7 +162,7 @@ onMounted(() => void list.reset())
       </div>
 
       <div class="results" :class="{ stale: list.refreshing.value }" aria-live="polite" :aria-busy="list.loading.value">
-        <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="6" :height="72" />
+        <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
 
         <div v-else-if="list.loadedOnce.value && list.items.value.length === 0 && !list.error.value" class="empty">
           <AppIcon name="users" :size="32" />
