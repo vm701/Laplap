@@ -46,4 +46,18 @@ describe('PlayResultList (M0006-11, P0001-03)', () => {
     ])
     expect(wrapper.findAll('li')[0]!.find('[aria-pressed="true"]').attributes('aria-label')).toBe('Done')
   })
+
+  it('after an early end, items never reached cannot get a result (FIX2-09)', async () => {
+    const wrapper = mount(PlayResultList, { props: { rows, editable: true, lockUnreached: true } })
+    const unreached = wrapper.findAll('li')[3]!
+    expect(unreached.classes()).toContain('unreached')
+    for (const button of unreached.findAll('button')) {
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+    }
+    expect(wrapper.emitted('toggle')).toBeUndefined()
+    // Reached items stay editable.
+    await wrapper.findAll('li')[1]!.findAll('button')[0]!.trigger('click')
+    expect(wrapper.emitted('toggle')).toEqual([[1, 'DONE']])
+  })
 })

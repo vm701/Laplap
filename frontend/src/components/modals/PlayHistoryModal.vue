@@ -97,12 +97,14 @@ onMounted(() => void list.reset())
             <span class="status" :class="play.status === 'FINISHED' ? 'finished' : 'early'">
               {{ play.status === 'FINISHED' ? 'Finished' : 'Ended early' }}
             </span>
+            <!-- FIX2-12: three lines, symbol then number; the symbols and the numbers each line up. -->
             <span class="counts">
-              <span class="done" title="Done">✓ {{ play.summary.done }}</span>
-              <span class="sep">·</span>
-              <span class="failed" title="Not done">✕ {{ play.summary.failed }}</span>
-              <span class="sep">·</span>
-              <span class="empty-count" title="No result">– {{ play.summary.empty }}</span>
+              <span class="sym done" title="Done">✓</span>
+              <span class="num done">{{ play.summary.done }}</span>
+              <span class="sym failed" title="Not done">✕</span>
+              <span class="num failed">{{ play.summary.failed }}</span>
+              <span class="sym empty-count" title="No result">–</span>
+              <span class="num empty-count">{{ play.summary.empty }}</span>
             </span>
             <span class="total">{{ formatDuration(totalActual(play)) }}</span>
             <AppIcon name="chevron" :size="16" class="chevron" />
@@ -209,10 +211,19 @@ onMounted(() => void list.reset())
   color: color-mix(in srgb, var(--color-warning) 70%, black);
 }
 .counts {
-  display: inline-flex;
-  gap: 6px;
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: var(--space-2);
   font-size: var(--font-size-sm);
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
+}
+.counts .sym {
+  justify-self: center;
+}
+.counts .num {
+  justify-self: end;
 }
 .counts .done {
   color: var(--color-success);
@@ -220,7 +231,6 @@ onMounted(() => void list.reset())
 .counts .failed {
   color: var(--color-danger);
 }
-.counts .sep,
 .counts .empty-count {
   color: var(--color-text-muted);
 }

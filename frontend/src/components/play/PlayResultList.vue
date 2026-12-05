@@ -18,7 +18,12 @@ export interface ResultRow {
   timedOut: boolean
 }
 
-const props = defineProps<{ rows: readonly ResultRow[]; editable?: boolean }>()
+const props = defineProps<{
+  rows: readonly ResultRow[]
+  editable?: boolean
+  /** FIX2-09: after an early end, items never reached (no time) cannot get a result and look blocked. */
+  lockUnreached?: boolean
+}>()
 const emit = defineEmits<{ toggle: [index: number, result: 'DONE' | 'FAILED'] }>()
 
 function actual(row: ResultRow) {
@@ -37,8 +42,13 @@ function resultLabel(result: PlayResult) {
   return result === 'DONE' ? 'Done' : result === 'FAILED' ? 'Not done' : 'No result'
 }
 
+function locked(row: ResultRow) {
+  return !!props.lockUnreached && row.actualSec === null
+}
+
 function toggle(index: number, result: 'DONE' | 'FAILED') {
-  if (props.editable) emit('toggle', index, result)
+  const row = props.rows[index]
+  if (props.editable && row && !locked(row)) emit('toggle', index, result)
 }
 </script>
 
@@ -48,7 +58,8 @@ function toggle(index: number, result: 'DONE' | 'FAILED') {
       v-for="(row, index) in rows"
       :key="index"
       class="row"
-      :class="{ sub: row.depth === 2, skipped: row.actualSec === null }"
+      :class="{ sub: row.depth === 2, skipped: row.actualSec === null, unreached: editable && locked(row) }"
+      :title="editable && locked(row) ? 'Not reached in this play' : undefined"
     >
       <span class="label">{{ row.label }}.</span>
       <span class="content">{{ row.content || 'Untitled item' }}</span>
@@ -66,6 +77,7 @@ function toggle(index: number, result: 'DONE' | 'FAILED') {
           :class="{ active: row.result === 'DONE' }"
           :aria-pressed="row.result === 'DONE'"
           aria-label="Done"
+          :disabled="locked(row)"
           @click="toggle(index, 'DONE')"
         >
           <AppIcon name="check" :size="16" />
@@ -76,6 +88,7 @@ function toggle(index: number, result: 'DONE' | 'FAILED') {
           :class="{ active: row.result === 'FAILED' }"
           :aria-pressed="row.result === 'FAILED'"
           aria-label="Not done"
+          :disabled="locked(row)"
           @click="toggle(index, 'FAILED')"
         >
           <AppIcon name="close" :size="16" />
@@ -170,8 +183,16 @@ function toggle(index: number, result: 'DONE' | 'FAILED') {
     color var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-emphasized);
 }
-.mark:hover {
+.mark:hover:not(:disabled) {
   border-color: var(--color-border-strong);
+}
+/* FIX2-09: not reached in an ended-early play — faded, and its ✓ ✕ blocked. */
+.row.unreached {
+  opacity: 0.55;
+}
+.mark:disabled {
+  background: var(--color-surface-sunken);
+  cursor: not-allowed;
 }
 .mark:active {
   transform: scale(0.9);
