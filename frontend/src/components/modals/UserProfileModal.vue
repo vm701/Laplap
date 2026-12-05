@@ -7,7 +7,7 @@
 import { computed, onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { useCurrentModal } from '@/components/modal/modalContext'
 import type { CommunityLap, LapDetail } from '@/api/community'
@@ -98,7 +98,7 @@ onMounted(load)
 
 <template>
   <div class="user-profile">
-    <SkeletonRows v-if="!profile && !failedToLoad" :count="1" :height="72" />
+    <LoadingSpinner v-if="!profile && !failedToLoad" />
     <div v-else-if="failedToLoad" class="error">
       <p>{{ failedToLoad }}</p>
       <button type="button" class="btn btn-secondary" @click="load">Try again</button>
@@ -128,7 +128,7 @@ onMounted(load)
       </header>
 
       <h3 class="section">Published laps</h3>
-      <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="4" :height="44" />
+      <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
       <div v-else-if="list.loadedOnce.value && list.items.value.length === 0" class="empty">
         <AppIcon name="globe" :size="28" />
         <p>No published laps yet.</p>

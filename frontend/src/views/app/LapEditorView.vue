@@ -3,6 +3,7 @@
  * M0005 lap editor: title, toolbar (Save, Play!, Private/Published, History, +, Excel import, help),
  * the item list, keyboard shortcuts and the save policy (M0005-21 – 24, DEL-02, DEL-04, DB-05).
  */
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -719,9 +720,7 @@ onBeforeUnmount(() => {
         <span v-if="!loading" class="count" :class="{ full: editor.isFull }">{{ editor.items.length }} / {{ MAX_ITEMS }}</span>
       </div>
 
-      <div v-if="loading" class="skeletons" aria-busy="true">
-        <div v-for="n in 4" :key="n" class="skeleton-card" />
-      </div>
+      <LoadingSpinner v-if="loading" label="Loading lap" />
 
       <div v-else-if="loadError" class="state error">
         <p>{{ loadError }}</p>
@@ -997,22 +996,6 @@ onBeforeUnmount(() => {
 .count.full {
   color: var(--color-danger);
   font-weight: var(--font-weight-semibold);
-}
-.skeletons {
-  display: grid;
-  gap: var(--space-2);
-}
-.skeleton-card {
-  height: 52px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(90deg, var(--color-gray-100), var(--color-gray-50), var(--color-gray-100));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 .state {
   display: grid;

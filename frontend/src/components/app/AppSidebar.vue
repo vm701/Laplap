@@ -6,6 +6,7 @@
  * next to them counts unread notifications and opens T0004 (SB-02).
  * FIX-M0005-01: the logo is not a link here. FIX-M0005-02: the username is never cut off (it wraps instead).
  */
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -190,9 +191,7 @@ async function remove(lap: LapSummary) {
 
     <div class="recent">
       <p class="section-title">Last 7 days</p>
-      <template v-if="laps.loading && !laps.loaded">
-        <div v-for="n in 5" :key="n" class="skeleton" :style="{ width: `${88 - n * 9}%` }" />
-      </template>
+      <LoadingSpinner v-if="laps.loading && !laps.loaded" compact :size="20" />
       <div v-else-if="laps.error && laps.recent.length === 0" class="state">
         <p>Could not load your laps.</p>
         <button type="button" class="btn btn-ghost" @click="laps.refresh()">Try again</button>
@@ -482,19 +481,6 @@ async function remove(lap: LapSummary) {
 .lap-menu .menu {
   top: calc(100% + 2px);
   right: 0;
-}
-.skeleton {
-  height: 14px;
-  margin: 10px var(--space-3);
-  border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--color-gray-100), var(--color-gray-50), var(--color-gray-100));
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 .state {
   padding: var(--space-2) var(--space-3);

@@ -9,7 +9,7 @@
 import { nextTick, onMounted, ref, triggerRef } from 'vue'
 import ListSpinner from '@/components/ui/ListSpinner.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import SkeletonRows from '@/components/ui/SkeletonRows.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import CommentItem from '@/components/comments/CommentItem.vue'
 import CommentComposer from '@/components/comments/CommentComposer.vue'
 import { commentsApi, type Comment } from '@/api/community'
@@ -227,7 +227,7 @@ onMounted(() => void list.reset())
     <CommentComposer v-model="draft" :posting="posting" @submit="post(null)" />
 
     <div class="list" aria-live="polite">
-      <SkeletonRows v-if="!list.loadedOnce.value && list.loading.value" :count="3" :height="56" />
+      <LoadingSpinner v-if="!list.loadedOnce.value && list.loading.value" />
 
       <p
         v-else-if="list.loadedOnce.value && list.items.value.length === 0 && !list.error.value"

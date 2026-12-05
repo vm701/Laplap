@@ -121,6 +121,7 @@
   --modal-width-sm: 420px;
   --modal-width-md: 640px;
   --modal-width-lg: 960px;
+  --modal-height: min(82vh, 760px);
   --z-sidebar: 100;
   --z-modal: 1000;
   --z-dialog: 2000;

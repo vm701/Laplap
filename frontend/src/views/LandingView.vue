@@ -444,12 +444,13 @@ const steps = [
   line-height: 1.6;
   color: var(--color-gray-600);
 }
+/* © Laplap sits at the left, lined up with the logo; a short bar. */
 .footer {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   max-width: 1120px;
   margin: 0 auto;
-  padding: var(--space-8) var(--space-6);
+  padding: var(--space-3) var(--space-6);
   border-top: 1px solid var(--color-border);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthLayout from '@/components/auth/AuthLayout.vue'
@@ -253,7 +254,7 @@ async function submit() {
           {{ codeError }}
           <button type="button" class="link" @click="loadSecurityCode">Try again</button>
         </p>
-        <p v-else class="code skeleton" aria-label="Loading security code">&nbsp;</p>
+        <div v-else class="code code-loading"><LoadingSpinner label="Loading security code" compact :size="20" /></div>
         <p class="warning" role="note">
           <strong>This code is the only way to reset your password.</strong>
           You won't be able to see it again, so save it somewhere safe now.
@@ -345,15 +346,8 @@ async function submit() {
   word-break: break-all;
   user-select: all;
 }
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-surface-sunken),
-    var(--color-surface),
-    var(--color-surface-sunken)
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.2s linear infinite;
+.code-loading :deep(.loading-spinner) {
+  padding: 0;
 }
 .warning {
   font-size: var(--font-size-sm);
@@ -376,10 +370,5 @@ async function submit() {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 </style>
