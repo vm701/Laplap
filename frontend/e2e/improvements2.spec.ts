@@ -383,6 +383,23 @@ test.describe('FIX2-14 / FIX2-22 long titles', () => {
     expect(await link.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis')
     const [n, l] = [(await note.boundingBox())!, (await link.boundingBox())!]
     expect(l.x + l.width).toBeLessThanOrEqual(n.x + n.width)
+    // The title is cut to fit exactly: it ends with "…" and the final "." follows with no gap.
+    await expect(link).toHaveText(/…$/)
+    const gap = await link.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const textRight = range.getBoundingClientRect().right
+      const dot = document.createRange()
+      let next: Node | null = el.nextSibling
+      while (next && !next.textContent?.includes('.')) next = next.nextSibling
+      if (!next) return { box: 0, dot: 999 }
+      const at = next.textContent!.indexOf('.')
+      dot.setStart(next, at)
+      dot.setEnd(next, at + 1)
+      return { box: el.getBoundingClientRect().right - textRight, dot: dot.getBoundingClientRect().left - textRight }
+    })
+    expect(gap.box).toBeLessThanOrEqual(1)
+    expect(gap.dot).toBeLessThanOrEqual(2)
   })
 })
 

@@ -185,7 +185,7 @@ async function submit() {
             :disabled="!isValidUsername(username) || availability === 'checking'"
             @click="checkUsername"
           >
-            {{ availability === 'checking' ? 'Checking…' : 'Check availability' }}
+            {{ availability === 'checking' ? 'Checking…' : 'Check' }}
           </button>
         </div>
         <p id="signup-username-status" aria-live="polite">
@@ -293,7 +293,8 @@ async function submit() {
 /* FIX-M0003-05 / FIX-M0003-06: one width for every label ("Checking…" included) and a brand tint. */
 .check {
   flex: none;
-  width: 10.5rem;
+  /* Fits "Checking…" too, so the button never changes width while it checks (FIX-M0003-05). */
+  width: 7rem;
   height: 44px;
   justify-content: center;
   background: var(--color-primary-soft);

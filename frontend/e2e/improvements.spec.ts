@@ -214,7 +214,7 @@ test.describe('FIX-M0003-05 / -06 / FIX-M0003-01 / -02 / FIX-M0002-03 sign-up an
       await route.continue()
     })
     await page.goto('/signup')
-    const check = page.getByRole('button', { name: 'Check availability' })
+    const check = page.getByRole('button', { name: 'Check', exact: true })
     await page.locator('#signup-username').fill('imp_width_check')
     const width = (await check.boundingBox())?.width
     await check.click()
