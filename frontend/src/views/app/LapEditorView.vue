@@ -904,10 +904,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: var(--space-2);
 }
-/* FIX-M0005-10: History and Play! stay faded and unclickable while unavailable, without the "not allowed" cursor. */
-.actions-main .btn:disabled {
-  cursor: default;
-}
 .status {
   display: inline-flex;
   align-items: center;

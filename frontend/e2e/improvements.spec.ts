@@ -90,10 +90,10 @@ test.describe('FIX-M0005-09 / FIX-M0005-11 editor toolbar and re-publish', () =>
     const after = await save.boundingBox()
     expect(after?.y).toBe(before?.y)
 
-    // FIX-M0005-10: the disabled History button has no "not allowed" cursor.
+    // FIX2-06 (reverses FIX-M0005-10): the disabled History button shows the "not allowed" cursor again.
     const history = page.getByRole('button', { name: 'History' })
     await expect(history).toBeDisabled()
-    expect(await history.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('not-allowed')
+    expect(await history.evaluate((el) => getComputedStyle(el).cursor)).toBe('not-allowed')
 
     await page.getByRole('button', { name: 'Add item' }).first().click()
     await page.getByPlaceholder('What do you need to do?').first().fill('First version')
