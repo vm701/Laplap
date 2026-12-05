@@ -606,8 +606,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="scroller" class="editor-screen" @click="onBackgroundClick">
-    <div v-if="loading" class="load-bar" role="progressbar" aria-label="Loading lap" />
-    <div class="editor" :class="{ 'with-toggle': sidebarHidden }">
+    <!-- FIX-M0005-22: until the lap has arrived the editing area shows nothing but a spinner in its middle. -->
+    <div v-if="loading" class="screen-loading">
+      <LoadingSpinner label="Loading lap" :size="36" />
+    </div>
+    <div v-else class="editor" :class="{ 'with-toggle': sidebarHidden }">
       <header class="header">
         <!-- FIX-M0005-11: who can see it sits small above the title; the work buttons stay below it. -->
         <div class="meta-row" :class="{ hidden: loading }">
@@ -631,12 +634,7 @@ onBeforeUnmount(() => {
             </span>
           </Transition>
         </div>
-        <!-- FIX-M0005-22: a spinner stands in for the title until the lap has arrived. -->
-        <div v-if="loading" class="title-loading">
-          <LoadingSpinner label="Loading lap" compact :size="26" />
-        </div>
         <input
-          v-else
           :value="editor.title"
           class="title-input"
           :maxlength="TITLE_MAX"
@@ -720,9 +718,7 @@ onBeforeUnmount(() => {
         <span v-if="!loading" class="count" :class="{ full: editor.isFull }">{{ editor.items.length }} / {{ MAX_ITEMS }}</span>
       </div>
 
-      <!-- While the lap loads the title's spinner is the only cue; the list stays empty. -->
-      <div v-if="loading" aria-hidden="true" />
-      <div v-else-if="loadError" class="state error">
+      <div v-if="loadError" class="state error">
         <p>{{ loadError }}</p>
         <button type="button" class="btn btn-secondary" @click="load">Try again</button>
       </div>
@@ -752,6 +748,11 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow-y: auto;
   scroll-padding: var(--space-16);
+}
+.screen-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
 }
 .editor {
   max-width: 920px;
@@ -806,41 +807,6 @@ onBeforeUnmount(() => {
   line-height: var(--line-height-tight);
 }
 /* FIX-M0005-22 */
-/* Same height as the title, the ring at its left. */
-.title-loading {
-  display: flex;
-  align-items: center;
-  min-height: calc(var(--font-size-2xl) * var(--line-height-tight) + 2 * var(--space-1));
-}
-.title-loading :deep(.loading-spinner) {
-  padding: 0;
-}
-.load-bar {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  height: 3px;
-  margin-bottom: -3px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-}
-.load-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 35%;
-  border-radius: 2px;
-  background: var(--color-primary);
-  animation: load-slide 1s var(--ease-standard) infinite;
-}
-@keyframes load-slide {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
 .meta-row.hidden,
 .status.hidden {
   visibility: hidden;
