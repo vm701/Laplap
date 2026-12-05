@@ -129,6 +129,8 @@ onBeforeUnmount(() => {
 }
 .body {
   display: grid;
+  /* FIX2-22: the track never grows to a long title (the title ellipsizes instead). */
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   gap: 2px;

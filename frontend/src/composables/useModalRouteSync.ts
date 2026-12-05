@@ -3,6 +3,7 @@ import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import {
   MODAL_QUERY,
   parseModalQuery,
+  sameRoute,
   serializeModalRoutes,
   sharedDepth,
   urlChange,
@@ -63,9 +64,16 @@ export function useModalRouteSync(open: (route: ModalRoute) => void) {
       case 'back':
         router.go(-change.steps)
         break
-      case 'replace':
-        void router.replace({ query: queryWith(want), state: { [PUSHED]: pushedDepth() } })
+      case 'replace': {
+        // FIX2-17: when the stack limit dropped the bottom modal, the history entries before this one name a stack
+        // that no longer exists; closing modals must not go back into them (that would reopen the dropped modal).
+        const url = urlRoutes()
+        const bottom = url[0]
+        const dropped =
+          !!bottom && !want.some((r) => sameRoute(r, bottom) || (r.kind === 'me' && bottom.kind === 'me'))
+        void router.replace({ query: queryWith(want), state: { [PUSHED]: dropped ? 0 : pushedDepth() } })
         break
+      }
       default:
         break
     }

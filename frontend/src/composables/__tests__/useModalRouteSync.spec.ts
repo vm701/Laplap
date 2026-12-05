@@ -103,6 +103,23 @@ describe('modals in the URL (COM-06)', () => {
     await urlIs(router, undefined)
   })
 
+  it('closing after the stack limit dropped the bottom modal never brings it back (FIX2-17)', async () => {
+    const { router, wrapper } = await setup()
+    unmount = () => wrapper.unmount()
+    openRoute({ kind: 'user', value: 'alice' })
+    await urlIs(router, 'user.alice')
+    for (const id of ['1', '2', '3']) openRoute({ kind: 'lap', value: id })
+    await urlIs(router, 'user.alice~lap.1~lap.2~lap.3')
+    openRoute({ kind: 'lap', value: '4' }) // the fifth: alice is dropped
+    await urlIs(router, 'lap.1~lap.2~lap.3~lap.4')
+    for (const left of ['lap.1~lap.2~lap.3', 'lap.1~lap.2', 'lap.1', undefined]) {
+      useModalStore().closeTop()
+      await urlIs(router, left)
+    }
+    await tick()
+    expect(titles()).toEqual([])
+  })
+
   it('opening my profile again returns to it on the asked tab', async () => {
     const { router, wrapper } = await setup()
     unmount = () => wrapper.unmount()
