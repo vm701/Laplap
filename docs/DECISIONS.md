@@ -247,3 +247,4 @@ Format: `date · milestone · decision — reason`.
 - 2026-12-05 · M7 · Redis in k8s: the password reaches `redis-server` as config on stdin (not in the process list); AOF on, `maxmemory 192mb` with `noeviction` because sessions must not be evicted silently.
 - 2026-12-05 · M7 · Oracle iptables: `01-iptables.sh` edits `/etc/iptables/rules.v4` and the live rules directly (backup first) instead of `netfilter-persistent save`, which would also persist k3s's own chains.
 - 2026-12-05 · M7 · HeatWave setup runs on the VM (private address only) with the stock `mysql-client`; credentials go through a mode-600 temp option file fed from stdin, never the command line.
+- 2026-12-05 · M7 · cert-manager's HTTP-01 solver uses a ClusterIP Service (`serviceType: ClusterIP` in the ClusterIssuers): the default NodePort is refused by project quotas (`services.nodeports: 0`), and Traefik reaches the solver inside the cluster anyway.
