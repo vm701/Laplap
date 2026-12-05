@@ -66,4 +66,4 @@
 ### 마무리
 - [x] 테스트 추가: FIX2-02 계정 전환, FIX2-10 색상 클릭, FIX2-17 모달 상한, FIX2-21 답글 순서, FIX2-01 붙여넣기 차단, FIX2-04 서버 검증
 - [x] `docs/REQUIREMENTS.md`(2장 대상)와 `docs/DECISIONS.md` 반영
-- [ ] 백엔드·프론트 테스트, E2E 통과 → PR → CI 통과 → merge
+- [x] 백엔드·프론트 테스트, E2E 통과 → PR → CI 통과 → merge
