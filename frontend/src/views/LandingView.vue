@@ -72,7 +72,7 @@ const steps = [
 
 <template>
   <div class="landing">
-    <header class="nav">
+    <header class="nav" data-sticky-header>
       <div class="nav-inner">
         <RouterLink to="/" class="logo" aria-label="Laplap home" @click="goTop"><AppLogo :size="26" /></RouterLink>
         <nav class="nav-links" aria-label="Main">
@@ -132,8 +132,8 @@ const steps = [
         </div>
       </section>
 
-      <div class="features-band">
-      <section id="features" class="section features-section">
+      <div id="features" class="features-band">
+      <section class="section features-section">
         <h2 class="section-title">How a lap works</h2>
         <p class="section-sub">Build it once, play it as often as you like.</p>
         <ol class="steps">
@@ -444,14 +444,13 @@ const steps = [
   line-height: 1.6;
   color: var(--color-gray-600);
 }
-/* © Laplap sits at the left, lined up with the logo; a short bar. */
+/* © Laplap sits at the left, lined up with the logo; a short bar with no line above it. */
 .footer {
   display: flex;
   justify-content: flex-start;
   max-width: 1120px;
   margin: 0 auto;
-  padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-border);
+  padding: var(--space-5) var(--space-6);
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }

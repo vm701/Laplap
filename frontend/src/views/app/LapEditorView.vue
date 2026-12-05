@@ -64,7 +64,7 @@ const published = computed(() => editor.visibility === 'PUBLISHED')
 const hasItems = computed(() => editor.items.length > 0)
 const sidebarHidden = computed(() => (sidebar ? !sidebar.isVisible() : false))
 const statusText = computed(() => {
-  if (loading.value) return 'Loading…'
+  if (loading.value) return ''
   if (saving.value) return 'Saving…'
   if (editor.dirty) return 'Unsaved changes'
   return editor.isNew ? 'Not saved yet' : 'Saved'
@@ -631,10 +631,10 @@ onBeforeUnmount(() => {
             </span>
           </Transition>
         </div>
-        <!-- FIX-M0005-22: a moving "…" stands in for the title until the lap has arrived. -->
-        <p v-if="loading" class="title-loading" role="status">
-          Loading<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
-        </p>
+        <!-- FIX-M0005-22: a spinner stands in for the title until the lap has arrived. -->
+        <div v-if="loading" class="title-loading">
+          <LoadingSpinner label="Loading lap" compact :size="26" />
+        </div>
         <input
           v-else
           :value="editor.title"
@@ -664,7 +664,7 @@ onBeforeUnmount(() => {
           <template v-else>Based on a lap that's no longer available</template>
         </p>
         <div class="actions">
-          <span class="status" :class="{ dirty: editor.dirty, saving }" role="status" aria-live="polite">
+          <span class="status" :class="{ dirty: editor.dirty, saving, hidden: loading }" role="status" aria-live="polite">
             <span class="status-dot" />
             {{ statusText }}
           </span>
@@ -720,8 +720,8 @@ onBeforeUnmount(() => {
         <span v-if="!loading" class="count" :class="{ full: editor.isFull }">{{ editor.items.length }} / {{ MAX_ITEMS }}</span>
       </div>
 
-      <LoadingSpinner v-if="loading" label="Loading lap" />
-
+      <!-- While the lap loads the title's spinner is the only cue; the list stays empty. -->
+      <div v-if="loading" aria-hidden="true" />
       <div v-else-if="loadError" class="state error">
         <p>{{ loadError }}</p>
         <button type="button" class="btn btn-secondary" @click="load">Try again</button>
@@ -806,33 +806,14 @@ onBeforeUnmount(() => {
   line-height: var(--line-height-tight);
 }
 /* FIX-M0005-22 */
+/* Same height as the title, the ring at its left. */
 .title-loading {
-  margin: 0;
-  padding: var(--space-1) 0;
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
-  line-height: var(--line-height-tight);
-  color: var(--color-gray-300);
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--font-size-2xl) * var(--line-height-tight) + 2 * var(--space-1));
 }
-.dots span {
-  animation: dot-blink 1.2s infinite both;
-}
-.dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.dots span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-@keyframes dot-blink {
-  0%,
-  80%,
-  100% {
-    opacity: 0.2;
-  }
-  40% {
-    opacity: 1;
-  }
+.title-loading :deep(.loading-spinner) {
+  padding: 0;
 }
 .load-bar {
   position: sticky;
@@ -860,7 +841,8 @@ onBeforeUnmount(() => {
     transform: translateX(300%);
   }
 }
-.meta-row.hidden {
+.meta-row.hidden,
+.status.hidden {
   visibility: hidden;
 }
 .title-input::placeholder {
