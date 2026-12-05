@@ -62,6 +62,13 @@
 .link:hover {
   text-decoration: underline;
 }
+/* FIX2-19: the author pill underlines only the name, never the letter of a default avatar. */
+.author.link:hover {
+  text-decoration: none;
+}
+.author.link:hover .author-name {
+  text-decoration: underline;
+}
 .link.strong {
   font-weight: var(--font-weight-semibold);
 }

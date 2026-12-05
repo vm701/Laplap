@@ -52,13 +52,25 @@ export function prependRoot(roots: readonly Comment[], comment: Comment): Commen
   return [comment, ...roots.filter((r) => r.id !== comment.id)]
 }
 
-/** A new reply goes at the end of its root (replies are oldest first) and counts as one more reply. */
+/** FIX2-21: replies are always shown in the order they were written (oldest first; ids break ties). */
+function byWritten(a: Comment, b: Comment): number {
+  const at = Date.parse(a.createdAt) - Date.parse(b.createdAt)
+  return at !== 0 ? at : a.id - b.id
+}
+
+/** Known and new replies together, once each, oldest first. */
+function mergeReplies(known: readonly Comment[], added: readonly Comment[]): Comment[] {
+  const ids = new Set(added.map((x) => x.id))
+  return [...known.filter((x) => !ids.has(x.id)), ...added].sort(byWritten)
+}
+
+/** A new reply joins its root in writing order (replies are oldest first) and counts as one more reply. */
 export function appendReply(roots: readonly Comment[], reply: Comment): Comment[] {
   return roots.map((r) =>
     r.id === reply.parentId
       ? {
           ...r,
-          replies: [...(r.replies ?? []).filter((x) => x.id !== reply.id), reply],
+          replies: mergeReplies(r.replies ?? [], [reply]),
           replyCount: (r.replyCount ?? 0) + 1,
         }
       : r,
@@ -74,10 +86,10 @@ export function addLoadedReplies(
 ): Comment[] {
   return roots.map((r) => {
     if (r.id !== rootId) return r
-    const known = new Set((r.replies ?? []).map((x) => x.id))
+    // FIX2-21: a reply written here before this page was opened takes its place by time, not at the end.
     return {
       ...r,
-      replies: [...(r.replies ?? []), ...replies.filter((x) => !known.has(x.id))],
+      replies: mergeReplies(r.replies ?? [], replies),
       repliesCursor: nextCursor,
     }
   })

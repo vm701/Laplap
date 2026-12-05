@@ -134,6 +134,8 @@ async function post(target: Comment | null) {
     emit('countChange', 1)
     if (target) cancelReply()
     else draft.value = ''
+    // FIX2-21: replying under "View N more replies" fetches the hidden ones too, so the thread reads in order.
+    if (created.parentId !== null) void loadHiddenReplies(created.parentId)
   } catch (e) {
     // A reply to a comment deleted meanwhile: the box closes with the comment; the text is moved to the
     // top box so it can still be posted as a comment.
@@ -185,6 +187,23 @@ async function remove(comment: Comment) {
   busyId.value = null
   dropComment(comment)
   dialog.toast('Comment deleted.', { variant: 'success' })
+}
+
+/** FIX2-21: every reply of a root not shown yet, page by page (quietly: the posted reply is already there). */
+async function loadHiddenReplies(rootId: number) {
+  for (let guard = 0; guard < 50; guard++) {
+    const root = list.items.value.find((r) => r.id === rootId)
+    if (!root?.repliesCursor || hiddenReplies(root) === 0) return
+    loadingReplies.value = rootId
+    try {
+      const page = await commentsApi.replies(rootId, root.repliesCursor)
+      setRoots(addLoadedReplies(list.items.value, rootId, page.items, page.nextCursor))
+    } catch {
+      return // "View N more replies" stays and can be pressed
+    } finally {
+      loadingReplies.value = null
+    }
+  }
 }
 
 async function moreReplies(root: Comment) {

@@ -72,6 +72,9 @@ const emit = defineEmits<{
 <style scoped>
 .private-detail {
   display: grid;
+  /* FIX2-18: rows sit at the top even when the modal is taller than them (no items): the title, the byline with
+     Edit and the "no items" line stay together instead of spreading over the modal's minimum height. */
+  align-content: start;
   gap: var(--space-4);
 }
 .head {

@@ -127,7 +127,7 @@ function openAuthor() {
             :image-url="lap.author.profileImageUrl"
             :size="24"
           />
-          {{ lap.author.username }}
+          <span class="author-name">{{ lap.author.username }}</span>
         </component>
         <time v-if="lap.publishedAt" class="when" :datetime="lap.publishedAt">
           · {{ formatDateTime(lap.publishedAt) }}
