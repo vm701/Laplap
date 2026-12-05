@@ -13,6 +13,7 @@ import { notificationsApi, type AppNotification } from '@/api/notifications'
 import { useAppModals } from '@/composables/useAppModals'
 import { useDialog } from '@/composables/useDialog'
 import { useInfiniteList } from '@/composables/useInfiniteList'
+import { vFitEllipsis } from '@/lib/fitEllipsis'
 import { commentLine, lapAction, messageParts } from '@/lib/notifications'
 import { useNotificationsStore } from '@/stores/notifications'
 import { formatDateTime } from '@/utils/time'
@@ -84,13 +85,12 @@ onBeforeUnmount(() => {
               </button>
               <button
                 v-else-if="part.kind === 'lap'"
+                v-fit-ellipsis="part.text"
                 type="button"
                 class="link lap-link"
                 :title="part.text"
                 @click="onLap(n)"
-              >
-                {{ part.text }}
-              </button>
+              />
               <template v-else>{{ part.text }}</template>
             </template>
           </p>
@@ -139,7 +139,8 @@ onBeforeUnmount(() => {
   margin: 0;
   overflow-wrap: anywhere;
 }
-/* FIX2-22 (same rule as FIX2-14): a long lap title is cut with "…" on one line, leaving room for the final "." */
+/* FIX2-22: a long lap title is cut with "…" on one line, leaving room for the final "."; `v-fit-ellipsis` cuts it
+   to fit exactly, so the "." follows "…" with no gap (the CSS ellipsis stays as a fallback). */
 .lap-link {
   display: inline-block;
   max-width: calc(100% - 1ch);
